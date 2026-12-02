@@ -174,3 +174,86 @@ def compute_transport_discrepancy(
         out["threshold_sens_porosity_abs_err_span"] = float(np.max(eps_errs) - np.min(eps_errs))
 
     return out
+
+
+def compute_certified_transport_bounds(
+    greyscale_zyx: np.ndarray,
+    *,
+    eps: float = 0.05,
+    direction: str = "z",
+    voxel_size_um: float = 0.8125,
+    refinement: int = 1,
+    psf_sigma_fine: float = 0.0,
+    sigma_ratio: float = 0.0,
+    pores_are_dark: bool = True,
+    max_fista_iters: int = 120,
+    rtol: float = 1.0e-2,
+) -> Dict[str, object]:
+    """Compute segmentation-free certified greyscale transport bounds ``[J^-, J^+]`` via OpenImpala v5.3+.
+
+    Normalizes raw reconstruction intensities onto ``[0, 1]`` (mapping dark pores to ``u -> 1``
+    when ``pores_are_dark=True``) and delegates to :func:`openimpala.certify_bounds` on a
+    calibrated :class:`basecoat.Volume`.
+    """
+    import openimpala as oi
+    from basecoat import Volume
+
+    arr = np.asarray(greyscale_zyx, dtype=np.float64)
+    lo, hi = float(np.min(arr)), float(np.max(arr))
+    if hi > lo:
+        u = (arr - lo) / (hi - lo)
+    else:
+        u = np.clip(arr, 0.0, 1.0)
+    if pores_are_dark:
+        u = 1.0 - u
+
+    vol_u = Volume.from_array(np.ascontiguousarray(u, dtype=np.float64), voxel_size_um=float(voxel_size_um))
+    with oi.Session():
+        res = oi.certify_bounds(
+            vol_u,
+            eps=float(eps),
+            direction=direction,
+            refinement=int(refinement),
+            psf_sigma_fine=float(psf_sigma_fine),
+            sigma_ratio=float(sigma_ratio),
+            max_fista_iters=int(max_fista_iters),
+            rtol=float(rtol),
+        )
+    return res.to_dict()
+
+
+def compute_electrode_tortuosity_metrics(
+    binary_pore_zyx: np.ndarray,
+    *,
+    voxel_size_m: float = 1e-6,
+    pore_phase_id: int = 1,
+    direction: str = "z",
+    inlet: str = "lo",
+) -> Dict[str, object]:
+    """Compute blocking-electrode / blind-pore tortuosity metrics via OpenImpala v5.4+."""
+    import openimpala as oi
+    from basecoat import Volume
+
+    data = np.asarray(binary_pore_zyx, dtype=np.uint8)
+    vol_in = Volume.from_array(data, voxel_size_um=float(voxel_size_m) * 1e6)
+    with oi.Session():
+        try:
+            et = oi.electrode_tortuosity(
+                vol_in,
+                phase=int(pore_phase_id),
+                direction=direction,
+                inlet=inlet,
+                return_field=False,
+            )
+            return et.to_dict()
+        except oi.PercolationError:
+            return {
+                "inlet": inlet,
+                "Deff_ratio": 0.0,
+                "tortuosity": None,
+                "open_volume_fraction": 0.0,
+                "through_volume_fraction": 0.0,
+                "dead_end_volume_fraction": 0.0,
+                "converged": True,
+            }
+

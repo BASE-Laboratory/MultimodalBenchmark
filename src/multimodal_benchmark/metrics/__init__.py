@@ -40,6 +40,8 @@ from .mechanics import (
 )
 from .transport import (
     calibrate_frozen_pore_threshold,
+    compute_certified_transport_bounds,
+    compute_electrode_tortuosity_metrics,
     compute_openimpala_transport_metrics,
     compute_transport_discrepancy,
 )
@@ -62,6 +64,8 @@ __all__ = [
     "compute_t3_fusion_metrics",
     "compute_t3_registration_metrics",
     "calibrate_frozen_pore_threshold",
+    "compute_certified_transport_bounds",
+    "compute_electrode_tortuosity_metrics",
     "compute_openimpala_transport_metrics",
     "compute_transport_discrepancy",
     "compute_fft_mechanics_metrics",

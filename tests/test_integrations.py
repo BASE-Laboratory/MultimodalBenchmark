@@ -145,3 +145,31 @@ def test_learned_cli_commands_match_upstream_openlsrx_and_xfuse_parsers(tmp_path
     assert "Christensen" not in bib_text
 
 
+def test_openimpala_v54_certified_bounds_and_electrode_tortuosity() -> None:
+    """Verify segmentation-free certified [J^-, J^+] bounds and blind-pore electrode tortuosity."""
+    from multimodal_benchmark.metrics import (
+        compute_certified_transport_bounds,
+        compute_electrode_tortuosity_metrics,
+    )
+
+    # Dark straight channels (intensity 10.0) in bright solid (intensity 90.0), porosity = 0.5
+    grey = np.full((8, 8, 8), 90.0, dtype=np.float32)
+    grey[:, :, :4] = 10.0
+    cb = compute_certified_transport_bounds(
+        grey, eps=0.05, direction="z", voxel_size_um=0.8125, max_fista_iters=40
+    )
+    assert cb["feasible"] is True
+    assert 0.40 <= float(cb["J_lower"]) <= 0.5001  # type: ignore[arg-type]
+    assert 0.4999 <= float(cb["J_upper"]) <= 0.60  # type: ignore[arg-type]
+
+    # Blind macropores open to z=0..5 only
+    blind = np.zeros((8, 8, 8), dtype=np.uint8)
+    blind[:6, :4, :4] = 1
+    et_lo = compute_electrode_tortuosity_metrics(blind, pore_phase_id=1, direction="z", inlet="lo")
+    et_hi = compute_electrode_tortuosity_metrics(blind, pore_phase_id=1, direction="z", inlet="hi")
+    assert et_lo["tortuosity"] is not None and float(et_lo["tortuosity"]) > 0.0  # type: ignore[arg-type]
+    assert et_lo["dead_end_volume_fraction"] == pytest.approx(float(np.mean(blind == 1)))
+    assert et_hi["tortuosity"] is None
+
+
+
