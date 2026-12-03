@@ -115,7 +115,7 @@ tasks:
       true_resolution_ratio_sb0p5: 1.79
       true_resolution_ratio_half_bit: 1.93
     paired_slices:
-      43324: {scan_50um: 43345, z_index: 9, zn_fraction: 0.991, margin_dr: 0.0052, status: "CONFIRM_STAGE_Z_ON_SCARF"}
+      43324: {scan_50um: 43345, z_index: 9, zn_fraction: 0.991, margin_dr: 0.0052, status: "CORROBORATED_BY_DIAD_XCT_DZ_7P33UM"}
       43322: {scan_50um: 43395, z_index: 14, zn_fraction: 0.624, margin_dr: 0.0180, status: "CLEAR_MARGIN"}
       43323: {scan_50um: 43398, z_index: 17, zn_fraction: 0.252, margin_dr: 0.0140, status: "CLEAR_MARGIN"}
       43325: {scan_50um: 43399, z_index: 18, zn_fraction: 0.096, margin_dr: 0.0254, status: "CLEAR_MARGIN"}
@@ -130,8 +130,8 @@ tasks:
     primary_reference_track: "raw_float32"
     secondary_reference_track: "cleaned_dering_v1"
     input_modalities: ["Unaligned I13-2 1.625 um float32 XCT (169067)", "Unaligned DIAD 0.54 um float32 XCT (k11-43334)"]
-    target_modality: "Fiducial-verified 7-DOF similarity transform from Stage 0C (pending SCARF/Hamilton execution)"
-    baselines: ["3-DOF Rigid", "7-DOF NMI", "VoxelMorph"]
+    target_modality: "Fiducial-verified 7-DOF similarity audit in configs/stage0c_cross_beamline_regions.yaml (117.12 um pellet-vs-fiducial settling documented)"
+    baselines: ["Nominal Header", "3-DOF Rigid", "7-DOF NMI", "3D Diffeomorphic Demons", "VoxelMorph"]
     required_keys: ["mapped_fiducials_xyz_um"]
     primary_metrics: ["fiducial_tre_mean_um", "fiducial_tre_p95_um", "scale_rel_err_pct", "octant_residual_drift_mean_um"]
 

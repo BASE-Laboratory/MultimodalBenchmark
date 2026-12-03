@@ -86,6 +86,14 @@
       "description": "Formal specifications for Tasks T1, T2, T3, and optional T4, including primary raw_float32 and secondary cleaned_dering_v1 tracks.",
       "contentUrl": "configs/tasks/tasks.yaml",
       "encodingFormat": "application/x-yaml"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "stage0c-yaml",
+      "name": "stage0c_cross_beamline_regions.yaml",
+      "description": "Stage 0C cross-beamline 7-DOF fiducial-versus-pellet registration audit and 2x2x2 octant deformation regions between I13-2 and DIAD.",
+      "contentUrl": "configs/stage0c_cross_beamline_regions.yaml",
+      "encodingFormat": "application/x-yaml"
     }
   ],
   "recordSet": [
@@ -129,8 +137,8 @@
     {
       "@type": "cr:RecordSet",
       "@id": "t3_cross_beamline_registration",
-      "name": "T3: Cross-Beamline Tomographic Registration (Gated on Stage 0C)",
-      "description": "Real-paired unaligned I13-2 (1.625 um voxel size) and DIAD (0.54 um voxel size) float32 XCT volumes scored against the Stage 0C fiducial-verified 7-DOF transform on fiducial TRE, scale error, octant residual drift, and physical metrics computed with OpenImpala.",
+      "name": "T3: Cross-Beamline Tomographic Registration",
+      "description": "Real-paired unaligned I13-2 (1.625 um voxel size) and DIAD (0.54 um voxel size) float32 XCT volumes scored against the Stage 0C 7-DOF audit (117.12 um pellet-vs-fiducial settling) on fiducial TRE, scale error, octant residual drift, and physical metrics computed with OpenImpala.",
       "field": [
         {
           "@type": "cr:Field",

@@ -180,3 +180,40 @@ def test_t3_registration_baseline_suite_end_to_end(tmp_path: Path) -> None:
         assert "porosity_abs_err" in r["metrics"]
         assert "tortuosity_rel_err" in r["metrics"]
 
+
+def test_zenodo_eos_multipart_parser_and_runner_cli() -> None:
+    import subprocess
+    import sys
+
+    from registration._zenodo_savu_stream import parse_eos_multipart_byteranges
+
+    p0 = b"\x00\x01\r\n\x04\x05\x06\x07"
+    p1 = b"\xff\xfe\xfd\xfc"
+    assert parse_eos_multipart_byteranges(p0, [(100, 107)]) == [p0]
+
+    eos_raw = (
+        b"\n--EOSMULTIPARTBOUNDARY\n"
+        b"Content-Type: application/octet-stream\n"
+        b"Content-Range: bytes 100-107/999999\n\n"
+        + p0
+        + b"\n--EOSMULTIPARTBOUNDARY\n"
+        b"Content-Type: application/octet-stream\n"
+        b"Content-Range: bytes 500-503/999999\n\n"
+        + p1
+        + b"\n--EOSMULTIPARTBOUNDARY--\n"
+    )
+    parsed = parse_eos_multipart_byteranges(eos_raw, [(500, 503), (100, 107)])
+    assert parsed == [p1, p0]
+
+    repo_root = Path(__file__).resolve().parents[1]
+    proc = subprocess.run(
+        [sys.executable, "scripts/run_stage0_and_t3_zenodo.py", "--help"],
+        cwd=str(repo_root),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert "--step" in proc.stdout
+
+

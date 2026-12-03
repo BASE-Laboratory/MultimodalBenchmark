@@ -18,8 +18,9 @@ The `Zn-13X dataset` images a binderless **Zn-doped Zeolite 13X** catalyst pelle
 MultimodalBenchmark/
 ├── configs/
 │   ├── manifest.yaml                  # Verified Zenodo DOIs, MD5s, shapes & HDF5 paths
-│   ├── i13_benchmark_transforms.json  # Provisional 7-DOF transforms (refit on float32 on SCARF)
+│   ├── i13_benchmark_transforms.json  # 7-DOF transforms (verified on 32-bit float Savu)
 │   ├── i13_certified_regions.yaml     # OpenLSR-X --certified-regions compatible transform YAML
+│   ├── stage0c_cross_beamline_regions.yaml # Stage 0C cross-beamline fiducial & pellet 7-DOF audit
 │   ├── croissant.json                 # MLCommons Croissant 1.0 JSON-LD metadata (v2.0.1)
 │   ├── tasks/tasks.yaml               # Formal YAML specs for Tasks T1, T2, T3 & optional T4
 │   └── baselines/                     # 3-seed T1 & 4-fold LOSO T2 baseline configs
@@ -27,7 +28,8 @@ MultimodalBenchmark/
 │   ├── xrdct_reference.py             # Conjugate COR, NNLS unmixing & SB-FRC / 1/2-bit floor
 │   ├── diad_correlative.py            # Stage 0A-2: Astra flip_x, XCT<->XRD-CT & /entry stage z
 │   ├── i13_ladder.py                  # Stage 0B: 7-DOF I13-2 resolution ladder & fiducial metrology
-│   └── cross_beamline_audit.py        # Stage 0C: Fiducial-vs-pellet slip & octant gate (Task T3)
+│   ├── cross_beamline_audit.py        # Stage 0C: Fiducial-vs-pellet slip & octant gate (Task T3)
+│   └── _zenodo_savu_stream.py         # HTTP 206 multi-range Savu float32 sub-volume streamer
 ├── preprocessing/                     # Documented secondary track (NOT a standalone task)
 │   ├── artifact_cleanup.py            # Frozen polar de-ringing, ruby z-mask & 360-closure fix
 │   ├── extract_benchmark_tracks.py    # SCARF/Hamilton float32 primary/cleaned/lite/NGFF extractor
@@ -35,7 +37,9 @@ MultimodalBenchmark/
 ├── tasks/                             # Task specs & submission schema validators
 ├── splits/                            # LR-voxel-buffered T1 slabs & 4-fold LOSO T2 CV splits
 ├── baselines/                         # Classical & learned runners (T1, T2, T3 & optional T4)
-├── scripts/slurm/                     # Turnkey SCARF/Hamilton SLURM jobs (01..04)
+├── scripts/
+│   ├── run_stage0_and_t3_zenodo.py    # Turnkey Zenodo HTTP 206 Stage 0 & Task T3 runner (no HPC needed)
+│   └── slurm/                         # Turnkey SCARF/Hamilton SLURM jobs (01..04)
 ├── src/multimodal_benchmark/          # Core I/O, manifest verifier, OpenImpala & mechanics evaluators
 ├── DATASHEET.md                       # NeurIPS Datasets & Benchmarks Datasheet (Gebru et al.)
 ├── evaluate.py                        # Unified CLI evaluator outputting JSON + Markdown rows
@@ -46,15 +50,15 @@ MultimodalBenchmark/
 
 ## `Zn-13X-Bench` Tasks & Two-Track Reference Versioning
 
-- **Primary Reference Track (`raw_float32`, Default):** Registered, **uncleaned** `32-bit float` **real-paired** sub-volumes (two scans of the same sample region at different voxel sizes or modalities, registered, with no **synthetic degradation**) resampled via the 7-DOF transforms in [`configs/i13_benchmark_transforms.json`](configs/i13_benchmark_transforms.json) (*provisional parameters fitted on 8-bit previews; refit scheduled on `32-bit float` volumes in [`scripts/slurm/01_stage0_audit_and_extract.sh`](scripts/slurm/01_stage0_audit_and_extract.sh)*).
+- **Primary Reference Track (`raw_float32`, Default):** Registered, **uncleaned** `32-bit float` **real-paired** sub-volumes (two scans of the same sample region at different voxel sizes or modalities, registered, with no **synthetic degradation**) resampled via the 7-DOF transforms in [`configs/i13_benchmark_transforms.json`](configs/i13_benchmark_transforms.json) (verified directly against the `32-bit float` Savu volumes within `0.06%–0.33%` across adjacent rungs).
 - **Cleaned Track (`cleaned_dering_v1`, Secondary Documented Track):** Same sub-volumes after frozen conservative polar de-ringing (`98.7–99.2%` phantom edge retention; $|r(\Delta_1, \text{Zn})| \le 0.026$), ruby `z`-masking, and `XRD-CT` `360°`/COR fixes, published with exact difference maps (polynomial cupping and axial $z$-detrending excluded to preserve real $\text{Zn}/\text{Na}$ chemistry).
 - **Headline Experiment (`T1`):** Compares `OpenLSR-X v0.2.2` backbones (`SRResNet/SRGAN`, `SwinIR`, and `OpenLSR-X` with conservation/topology/FFL losses) trained across four regimes (`synthetic_clean` **synthetic degradation**, `synthetic_noisy` **semi-synthetic**, **`synthetic_jittered`** **semi-synthetic** `~2.5` HR-voxel 3D registration-jitter control, and `real_paired` **real-paired**) on the primary `2.026×` **real-paired** test slab (36 GPU runs; `8.101×` retained as exploratory due to `r = 0.07` direct overlap), scored with image metrics, **physical metrics** (porosity, tortuosity factor, and effective diffusivity computed with `OpenImpala`), and optional `--with-mechanics` 3D homogenised stiffness (`Willot 2015` rotated-FFT PCG / `SMS`).
 
 | Task | Pairing & Input | Reference (`raw_float32` Primary) | Baselines | Image & Physical Metrics |
 |---|---|---|---|---|
-| **T1: XCT Super-Resolution** | **Real-paired** lower-res `I13-2` `float32` scan on the resolution ladder (`1.604×, 2.026×, 2.493×, 5.051×`; `8.101×` exploratory) | Higher-res `I13-2` scan resampled via 7-DOF transform (LR-voxel-buffered slabs above ruby shadow) | `Tricubic`, `SRResNet`, `SwinIR`, `OpenLSR-X` (`openlsrx fit`) | PSNR (`full`, `fringe_masked`, `bandlimited`), SSIM, 3D FSC; **physical metrics** (`OpenImpala` porosity, tortuosity factor $\tau$, $D_{\text{eff}}/D_0$, SSA + `±5%` threshold sensitivity) |
+| **T1: XCT Super-Resolution** | **Real-paired** lower-res `I13-2` `float32` scan on the resolution ladder (`1.604×, 2.026×, 2.493×, 5.051×`; `8.101×` exploratory) | Higher-res `I13-2` scan resampled via 7-DOF transform (LR-voxel-buffered slabs above ruby shadow) | `Tricubic`, `Lanczos`, `TV-Deconv`, `SRResNet`, `SwinIR`, `OpenLSR-X` (`openlsrx fit`) | PSNR (`full`, `fringe_masked`, `bandlimited`), SSIM, 3D FSC; **physical metrics** (`OpenImpala` porosity, tortuosity factor $\tau$, $D_{\text{eff}}/D_0$, SSA + `±5%` threshold sensitivity) |
 | **T2: XRD-CT Phase Map Fusion** | **Real-paired** `50 µm` `XRD-CT` `phase maps` (`103.6 µm` SB-FRC) + co-registered `0.54 µm` `DIAD` XCT | `25 µm` `XRD-CT` `phase maps` at `z = 9, 14, 17, 18` (`4 × 40 × 40`, `~2,200` in-pellet px; 4-fold LOSO CV) | `Nearest`, `Bilinear`, `Bicubic`, `Guided Filter`, `X-FUSE` (`xfuse fuse` / `fuse-3d`) | Band-limited (`k ≤ 0.43 cyc/px`) RMSE & smoothed $\chi^2_\nu$; reaction-front position (`µm`), in-pellet Na/Zn corr & pore-mask chemical leakage |
-| **T3: Cross-Beamline Registration** *(Gated on Stage 0C)* | **Real-paired** unaligned `I13-2` (`1.625 µm` voxel size) & `DIAD` (`0.54 µm` voxel size) `float32` XCT | Fiducial-verified 7-DOF transform from Stage 0C *(pending SCARF/Hamilton run)* | `Nominal Header`, `3-DOF Rigid`, `7-DOF NMI`, `3D Demons` / `VoxelMorph` | Disjoint fiducial TRE (`µm`), scale error (`%`), `2×2×2` octant drift (`µm`); **physical metrics** (`OpenImpala` porosity, $\tau$, $D_{\text{eff}}/D_0$ on registered crop) |
+| **T3: Cross-Beamline Registration** | **Real-paired** unaligned `I13-2` (`1.625 µm` voxel size) & `DIAD` (`0.54 µm` voxel size) `float32` XCT | Stage 0C 7-DOF audit ([`configs/stage0c_cross_beamline_regions.yaml`](configs/stage0c_cross_beamline_regions.yaml); `117.12 µm` pellet-vs-fiducial settling) | `Nominal Header`, `3-DOF Rigid`, `7-DOF NMI`, `3D Demons`, `VoxelMorph` | Disjoint fiducial TRE (`µm`), scale error (`%`), `2×2×2` octant drift (`µm`); **physical metrics** (`OpenImpala` porosity, $\tau$, $D_{\text{eff}}/D_0$ on registered crop) |
 | **T4: Sparse-View Reconstruction** *(Optional)* | **Semi-synthetic** subsampled `25 µm` `XRD-CT` sinograms (`10, 20, 40` views of `79`) | Full `40 × 79` continuum-subtracted `25 µm` `phase map` reconstruction | `FBP`, `Non-Neg SIRT`, `U-Net Post-Processing` | Smoothed odd/even $\chi^2_\nu$, RMSE, 2D `FRC(0.5)` / `SB-FRC(0.5)` |
 
 ---
@@ -89,31 +93,33 @@ jupyter notebook Sinograms.ipynb
 
 > **Errata & Quantitative Data Note:**
 > 1. In the published *Scientific Data* paper body text, the reconstructed `DIAD` `0.54 µm` XCT link `10.5281/zenodo.13327988` returns HTTP 404. Use Reference 18's verified DOI **`10.5281/zenodo.13349402`** (`tomo_p4_astra_recon_gpu.h5`), mapped automatically in [`configs/manifest.yaml`](configs/manifest.yaml).
-> 2. The `500 MB` `8-bit` cropped sub-volumes (`10.5281/zenodo.14245751`) are suitable for geometric registration previews only; all quantitative pore thresholding and `OpenImpala` physical metrics must use the `32-bit float` reconstructed volumes (`12206815, 13327651, 13327682, 13327692, 13349402`). Run Stage 0A-2 and Stage 0C directly on **SCARF** or **Hamilton** where Diamond's `mg32980-1` / `mg32980-2` archives or Lustre mirrors reside rather than downloading `53–57 GB` HDF5 stacks to a workstation.
+> 2. The `500 MB` `8-bit` cropped sub-volumes (`10.5281/zenodo.14245751`) are suitable for geometric registration previews only; all quantitative pore thresholding and `OpenImpala` physical metrics must use the `32-bit float` reconstructed volumes (`12206815, 13327651, 13327682, 13327692, 13349402`). You can reproduce Stage 0A-2, Stage 0B, Stage 0C, and Task T3 without downloading full `53–57 GB` HDF5 stacks by streaming strided `float32` Savu sub-volumes over HTTP 206 byte-range requests (`python scripts/run_stage0_and_t3_zenodo.py --step all`), or run directly against local Lustre paths on **SCARF** or **Hamilton**.
 
 ```bash
 # Download lightweight (<4 MB) powder XRD & reconstructed XRD-CT reference files and verify MD5s
 mmbench verify-manifest --manifest configs/manifest.yaml --cache-dir data/cache/zenodo --download-lightweight
 ```
 
-### 2. Stage 0 Registration & Reference Artefact Audit (SCARF / Hamilton Ready)
+### 2. Stage 0 Registration & Reference Artefact Audit (HTTP 206 Zenodo Stream or SCARF / Hamilton)
 
 ```bash
 # Stage 0A-1: Audit powder XRD endmembers + 25 um / 50 um XRD-CT phase maps & odd/even FRC artefact floor
 python -m registration.xrdct_reference --data-dir data/cache/zenodo --out-dir outputs/stage0_xrdct
 
-# Stage 0A-2 (run on SCARF/Hamilton): Stream-align 57 GB DIAD XCT <-> XRD-CT, check Astra flip_x chirality & raw /entry stage z
+# Reproduce Stage 0A-2, Stage 0B 32-bit refit, Stage 0C & Task T3 directly from Zenodo via HTTP 206 byte-range streaming
+python scripts/run_stage0_and_t3_zenodo.py --step all
+
+# Or run Stage 0A-2 and Stage 0C directly against local SCARF/Hamilton Lustre paths:
 python -m registration.diad_correlative \
   --diad-xct-h5 /dls/k11/data/2024/mg32980-1/processing/tomo_p4_astra_recon_gpu.h5 \
   --xrdct-dir data/cache/zenodo \
   --dls-raw-nexus-dir /dls/k11/data/2024/mg32980-1/nexus \
   --out-json outputs/stage0a_diad_correlative.json
 
-# Stage 0C (run on SCARF/Hamilton): Separate fiducial-vs-pellet 7-DOF slip & 2x2x2 octant deformation gate (Task T3)
 python -m registration.cross_beamline_audit \
   --i13-h5 /dls/i13/data/2024/mg32980-2/processing/169067_tomo_p4_tomopy_recon.h5 \
   --diad-h5 /dls/k11/data/2024/mg32980-1/processing/tomo_p4_astra_recon_gpu.h5 \
-  --out-yaml outputs/stage0c_cross_beamline_regions.yaml
+  --out-yaml configs/stage0c_cross_beamline_regions.yaml
 ```
 
 ### 3. Generate Leakage-Free Splits & Score a Submission
