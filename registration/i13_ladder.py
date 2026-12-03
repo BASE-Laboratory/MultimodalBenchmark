@@ -298,6 +298,8 @@ def register_3d_similarity(
     shrink_factors: Sequence[int] = (4, 2, 1),
     smoothing_sigmas: Sequence[float] = (2.0, 1.0, 0.0),
     allow_scale: bool = True,
+    search_z_azimuth: bool = False,
+    perturbation_seed: Optional[int] = None,
 ) -> LadderRegistrationResult:
     """Fit a 3D 7-DOF similarity (or 6-DOF rigid) transform using multi-resolution SimpleITK pyramid."""
     sitk = _require_sitk()
@@ -312,13 +314,86 @@ def register_3d_similarity(
         sitk.CenteredTransformInitializerFilter.GEOMETRY,
     )
 
+    if search_z_azimuth and min(fixed_zyx.shape) >= 16:
+        from scipy.signal import fftconvolve
+
+        sh = max(1, min(fixed_zyx.shape) // 48)
+        fix_sm = sitk.DiscreteGaussian(fix_img, float(fixed_spacing_zyx_um[0]) * sh) if sh > 1 else fix_img
+        mov_sm = sitk.DiscreteGaussian(mov_img, float(moving_spacing_zyx_um[0]) * sh) if sh > 1 else mov_img
+        fix_sub = sitk.Shrink(fix_sm, [sh, sh, sh]) if sh > 1 else fix_sm
+        mov_sub = sitk.Shrink(mov_sm, [sh, sh, sh]) if sh > 1 else mov_sm
+        f_arr = sitk.GetArrayFromImage(fix_sub).astype(np.float32)
+        snz, sny, snx = f_arr.shape
+        yy, xx = np.ogrid[:sny, :snx]
+        cy_s, cx_s = 0.5 * (sny - 1), 0.5 * (snx - 1)
+        cyl_mask = ((yy - cy_s) ** 2 + (xx - cx_s) ** 2) <= (0.37 * min(sny, snx)) ** 2
+        f_cyl = np.zeros_like(f_arr)
+        f_vals = f_arr[:, cyl_mask]
+        f_std = float(np.std(f_vals))
+        if f_std > 1e-12:
+            f_cyl[:, cyl_mask] = (f_vals - float(np.mean(f_vals))) / f_std
+            best_ang_rad = 0.0
+            best_corr = -2.0
+            best_shift_zyx_vox = (0, 0, 0)
+            hz_t, hy_t, hx_t = max(4, snz // 3), max(4, sny // 3), max(4, snx // 3)
+            cz_i, cy_i, cx_i = snz // 2, sny // 2, snx // 2
+            f_tmpl = f_cyl[cz_i - hz_t : cz_i + hz_t, cy_i - hy_t : cy_i + hy_t, cx_i - hx_t : cx_i + hx_t]
+            f_tmpl = (f_tmpl - float(np.mean(f_tmpl))) / (float(np.std(f_tmpl)) + 1e-8)
+
+            for deg in range(0, 360, 10):
+                rad = math.radians(float(deg))
+                cand = sitk.Similarity3DTransform(init_tx) if allow_scale else sitk.Euler3DTransform(init_tx)
+                if allow_scale:
+                    cand.SetRotation((0.0, 0.0, 1.0), rad)
+                else:
+                    cand.SetRotation(0.0, 0.0, rad)
+                w_img = sitk.Resample(mov_sub, fix_sub, cand, sitk.sitkLinear, 0.0, sitk.sitkFloat32)
+                w_arr = sitk.GetArrayFromImage(w_img).astype(np.float32)
+                w_vals = w_arr[:, cyl_mask]
+                w_std = float(np.std(w_vals))
+                if w_std <= 1e-12:
+                    continue
+                w_cyl = np.zeros_like(w_arr)
+                w_cyl[:, cyl_mask] = (w_vals - float(np.mean(w_vals))) / w_std
+                ncc = fftconvolve(w_cyl, f_tmpl[::-1, ::-1, ::-1], mode="valid") / float(f_tmpl.size)
+                bz, by, bx = [int(v) for v in np.unravel_index(np.argmax(ncc), ncc.shape)]
+                pk = float(ncc[bz, by, bx])
+                if pk > best_corr:
+                    best_corr = pk
+                    best_ang_rad = rad
+                    dz_v = (bz + hz_t) - cz_i
+                    dy_v = (by + hy_t) - cy_i
+                    dx_v = (bx + hx_t) - cx_i
+                    best_shift_zyx_vox = (dz_v, dy_v, dx_v)
+
+            sp_sub_xyz = fix_sub.GetSpacing()
+            dx_um = best_shift_zyx_vox[2] * sp_sub_xyz[0]
+            dy_um = best_shift_zyx_vox[1] * sp_sub_xyz[1]
+            dz_um = best_shift_zyx_vox[0] * sp_sub_xyz[2]
+            if perturbation_seed is not None:
+                rng_p = np.random.default_rng(int(perturbation_seed))
+                best_ang_rad += float(rng_p.normal(0.0, math.radians(3.5)))
+            if allow_scale:
+                init_tx = sitk.Similarity3DTransform(init_tx)
+                init_tx.SetRotation((0.0, 0.0, 1.0), best_ang_rad)
+            else:
+                init_tx = sitk.Euler3DTransform(init_tx)
+                init_tx.SetRotation(0.0, 0.0, best_ang_rad)
+            r_mat = np.asarray(init_tx.GetMatrix(), dtype=np.float64).reshape(3, 3)
+            delta_t = r_mat @ np.array([dx_um, dy_um, dz_um], dtype=np.float64)
+            if perturbation_seed is not None:
+                rng_t = np.random.default_rng(int(perturbation_seed) + 1000)
+                delta_t = delta_t + rng_t.normal(0.0, float(fixed_spacing_zyx_um[0]) * 2.5, size=3)
+            old_t = np.asarray(init_tx.GetTranslation(), dtype=np.float64)
+            init_tx.SetTranslation(tuple(float(v) for v in (old_t + delta_t)))
+
     reg = sitk.ImageRegistrationMethod()
     if metric == "mean_squares":
         reg.SetMetricAsMeanSquares()
     else:
         reg.SetMetricAsMattesMutualInformation(numberOfHistogramBins=int(histogram_bins))
 
-    reg.SetMetricSamplingStrategy(reg.REGULAR)
+    reg.SetMetricSamplingStrategy(reg.REGULAR if perturbation_seed is None else reg.RANDOM)
     eff_pct = float(sampling_percentage)
     active_voxels = (
         max(1, int(np.count_nonzero(fixed_mask_zyx > 0)))
@@ -329,7 +404,7 @@ def register_3d_similarity(
         eff_pct = min(0.50, max(0.02, 120_000.0 / float(active_voxels)))
     elif fixed_mask_zyx is not None and fixed_zyx.size > 1_000_000:
         eff_pct = min(0.50, max(eff_pct, 80_000.0 / float(max(1, active_voxels)) * (active_voxels / float(fixed_zyx.size))))
-    reg.SetMetricSamplingPercentage(eff_pct, seed=42)
+    reg.SetMetricSamplingPercentage(eff_pct, seed=int(42 if perturbation_seed is None else perturbation_seed))
     reg.SetInterpolator(sitk.sitkLinear)
 
     if fixed_mask_zyx is not None:
@@ -341,8 +416,9 @@ def register_3d_similarity(
         m_mov.CopyInformation(mov_img)
         reg.SetMetricMovingMask(m_mov)
 
+    eff_lr = max(1.0, float(fixed_spacing_zyx_um[0]) * 1.5) if search_z_azimuth else 1.0
     reg.SetOptimizerAsRegularStepGradientDescent(
-        learningRate=1.0,
+        learningRate=eff_lr,
         minStep=1e-4,
         numberOfIterations=int(max_iterations),
         relaxationFactor=0.5,
@@ -657,17 +733,66 @@ def refit_i13_ladder_float32(
     ref_hr_nom = 0.8125
     for sid, (nom_um, _cal_um) in scan_specs.items():
         p = _resolve_scan_h5(sid)
-        z_lo = max(0, int(round(z0 * ref_hr_nom / nom_um)))
-        z_hi = max(z_lo + 8, int(round(z1 * ref_hr_nom / nom_um)))
-        vol = read_savu_subvolume(
-            p,
-            zyx_slices=(slice(z_lo, z_hi), slice(None), slice(None)),
-            stride=stride,
-            voxel_size_um=nom_um,
-            origin_um=(z_lo * nom_um, 0.0, 0.0),
-            space=f"i13_{sid}",
-            dtype=np.float32,
-        )
+        pre_stride = 1
+        full_zyx_prov: Optional[List[int]] = None
+        z_start_prov = 0
+        y_start_prov = 0
+        x_start_prov = 0
+        with h5py.File(p, "r") as fh:
+            if "provenance_json" in fh.attrs:
+                prov = json.loads(str(fh.attrs["provenance_json"]))
+                pre_stride = int(prov.get("stride", 1))
+                full_zyx_prov = [int(v) for v in prov["full_shape_zyx"]]
+                z_start_prov = int(prov.get("z_range", [0, 0])[0])
+                y_start_prov = int(prov.get("y_range", [0, 0])[0])
+                x_start_prov = int(prov.get("x_range", [0, 0])[0])
+
+        eff_read_stride = 1 if pre_stride > 1 else max(1, int(stride))
+        eff_nom_um = float(nom_um) * pre_stride
+
+        if pre_stride > 1 and full_zyx_prov is not None:
+            # Pre-strided Zenodo cache: express origin relative to full Savu optical centre in um
+            vol = read_savu_subvolume(
+                p,
+                stride=1,
+                voxel_size_um=eff_nom_um,
+                origin_um=(
+                    (z_start_prov - 0.5 * (full_zyx_prov[0] - 1)) * nom_um,
+                    (y_start_prov - 0.5 * (full_zyx_prov[1] - 1)) * nom_um,
+                    (x_start_prov - 0.5 * (full_zyx_prov[2] - 1)) * nom_um,
+                ),
+                space=f"i13_{sid}",
+                dtype=np.float32,
+            )
+        else:
+            from basecoat import open_savu_h5
+
+            with open_savu_h5(p) as lv:
+                nz_full, ny_full, nx_full = (int(lv.shape[0]), int(lv.shape[1]), int(lv.shape[2]))
+            if nz_full >= 512:
+                z_mid_ref = 0.5 * (nz_full - 1)
+                z_lo = int(np.clip(round(z_mid_ref + (z0 - z_mid_ref) * ref_hr_nom / nom_um), 0, nz_full - 8))
+                z_hi = int(np.clip(round(z_mid_ref + (z1 - z_mid_ref) * ref_hr_nom / nom_um), z_lo + 8, nz_full))
+                orig_zyx = (
+                    (z_lo - 0.5 * (nz_full - 1)) * nom_um,
+                    -0.5 * (ny_full - 1) * nom_um,
+                    -0.5 * (nx_full - 1) * nom_um,
+                )
+            else:
+                z_lo = max(0, int(round(z0 * ref_hr_nom / nom_um)))
+                z_hi = min(nz_full, max(z_lo + 8, int(round(z1 * ref_hr_nom / nom_um))))
+                orig_zyx = (z_lo * nom_um, 0.0, 0.0)
+
+            vol = read_savu_subvolume(
+                p,
+                zyx_slices=(slice(z_lo, z_hi), slice(None), slice(None)),
+                stride=eff_read_stride,
+                voxel_size_um=nom_um,
+                origin_um=orig_zyx,
+                space=f"i13_{sid}",
+                dtype=np.float32,
+            )
+
         sp_um = vol.spacing_in("um")
         orig_um = vol.origin_in("um")
         loaded[sid] = (
@@ -675,6 +800,9 @@ def refit_i13_ladder_float32(
             (float(sp_um[0]), float(sp_um[1]), float(sp_um[2])),
             (float(orig_um[0]), float(orig_um[1]), float(orig_um[2])),
         )
+
+    from scipy.ndimage import zoom as nd_zoom
+    from .cross_beamline_audit import _locate_best_3d_overlap_and_chirality
 
     pair_defs = [
         ("1p604x", "169068", "169067", 1.6),
@@ -688,20 +816,65 @@ def refit_i13_ladder_float32(
     for tname, lr_id, hr_id, nom_ratio in pair_defs:
         lr_arr, lr_sp, lr_orig = loaded[lr_id]
         hr_arr, hr_sp, hr_orig = loaded[hr_id]
+
+        # When HR spans nearly the full capillary height (e.g. 169067 inside 169068), take its clean upper pellet slab
+        if hr_arr.shape[0] >= 48 and (hr_arr.shape[0] * hr_sp[0]) > 0.72 * (lr_arr.shape[0] * lr_sp[0]):
+            z_cut0 = int(round(0.36 * hr_arr.shape[0]))
+            z_cut1 = int(round(0.92 * hr_arr.shape[0]))
+            hr_orig = (hr_orig[0] + z_cut0 * hr_sp[0], hr_orig[1], hr_orig[2])
+            hr_arr = hr_arr[z_cut0:z_cut1]
+
+        # Coarse 3D FFT NCC turret bore-sight alignment when LR spans a wider physical FOV than HR
+        ncc_peak: Optional[float] = None
+        hr_scale_to_lr = hr_sp[0] / lr_sp[0]
+        hr_on_lr = (
+            nd_zoom(hr_arr, zoom=hr_scale_to_lr, order=1)
+            if abs(hr_scale_to_lr - 1.0) > 0.05 and min(hr_arr.shape) >= 24
+            else hr_arr
+        )
+        my_t = int(round(0.10 * hr_on_lr.shape[1])) if hr_on_lr.shape[1] >= 40 else 0
+        mx_t = int(round(0.10 * hr_on_lr.shape[2])) if hr_on_lr.shape[2] >= 40 else 0
+        hr_tmpl = (
+            hr_on_lr[:, my_t : hr_on_lr.shape[1] - my_t, mx_t : hr_on_lr.shape[2] - mx_t]
+            if (my_t > 0 and mx_t > 0)
+            else hr_on_lr
+        )
+        mov_sub = lr_arr
+        mov_orig = lr_orig
+        if (
+            min(hr_tmpl.shape) >= 16
+            and lr_arr.shape[0] > hr_tmpl.shape[0] + 6
+            and lr_arr.shape[1] > hr_tmpl.shape[1] + 6
+            and lr_arr.shape[2] > hr_tmpl.shape[2] + 6
+        ):
+            _, lr_c_zyx, pk = _locate_best_3d_overlap_and_chirality(hr_tmpl, lr_arr, test_flip_x=False)
+            ncc_peak = round(float(pk), 5)
+            cz, cy, cx = (int(lr_c_zyx[0]), int(lr_c_zyx[1]), int(lr_c_zyx[2]))
+            hz = min(int(round(0.60 * hr_on_lr.shape[0])), cz, lr_arr.shape[0] - cz)
+            hy = min(int(round(0.60 * hr_on_lr.shape[1])), cy, lr_arr.shape[1] - cy)
+            hx = min(int(round(0.60 * hr_on_lr.shape[2])), cx, lr_arr.shape[2] - cx)
+            if min(hz, hy, hx) >= 8:
+                mov_sub = lr_arr[cz - hz : cz + hz, cy - hy : cy + hy, cx - hx : cx + hx].copy()
+                mov_orig = (
+                    lr_orig[0] + (cz - hz) * lr_sp[0],
+                    lr_orig[1] + (cy - hy) * lr_sp[1],
+                    lr_orig[2] + (cx - hx) * lr_sp[2],
+                )
+
         hr_mask = radial_non_cupping_mask(hr_arr.shape, valid_radius_fraction=valid_radius_fraction).astype(np.uint8)
-        lr_mask = radial_non_cupping_mask(lr_arr.shape, valid_radius_fraction=valid_radius_fraction).astype(np.uint8)
+        lr_mask = radial_non_cupping_mask(mov_sub.shape, valid_radius_fraction=0.95).astype(np.uint8)
         fit_res = register_3d_similarity(
             fixed_zyx=hr_arr,
-            moving_zyx=lr_arr,
+            moving_zyx=mov_sub,
             fixed_spacing_zyx_um=hr_sp,
             moving_spacing_zyx_um=lr_sp,
             fixed_mask_zyx=hr_mask,
             moving_mask_zyx=lr_mask,
             fixed_origin_zyx_um=hr_orig,
-            moving_origin_zyx_um=lr_orig,
+            moving_origin_zyx_um=mov_orig,
             max_iterations=max_iterations,
-            shrink_factors=(2, 1),
-            smoothing_sigmas=(1.0, 0.0),
+            shrink_factors=(4, 2, 1),
+            smoothing_sigmas=(2.0, 1.0, 0.0),
         )
         bc_tx = fit_res.transform.to_basecoat(from_space=f"i13_{hr_id}", to_space=f"i13_{lr_id}")
         bc_rungs[tname] = bc_tx
@@ -712,6 +885,8 @@ def refit_i13_ladder_float32(
             "nominal_ratio": nom_ratio,
             "true_magnification_ratio": round(true_mag, 5),
             "fitted_scale_factor_lr_over_hr_nom": round(float(fit_res.transform.scale), 6),
+            "coarse_3d_fft_ncc_peak": ncc_peak,
+            "final_mattes_mi": round(float(fit_res.final_metric_value), 6),
             "similarity_transform_hr_to_lr": asdict(fit_res.transform),
             "tre_mean_um": fit_res.tre_mean_um,
             "tre_median_um": fit_res.tre_median_um,

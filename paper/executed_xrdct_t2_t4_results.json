@@ -504,10 +504,194 @@
         "in_pellet_na_zn_corr_abs_err": 0.4569,
         "reaction_front_pos_err_um": 8.4788
       }
+    },
+    "GuidedFilter": {
+      "per_slice": {
+        "43324": {
+          "fold_index": 0,
+          "matched_50um_scan": 43345,
+          "z_index": 9,
+          "provisional_stage_z": true,
+          "fitted_flux_scale_alpha": 0.55648,
+          "xct_guide_alignment": {
+            "xct_z_um": 504.59,
+            "pearson_r_50um": 0.8725
+          },
+          "metrics": {
+            "zn_rmse": 0.87934,
+            "zn_pearson_r": 0.95374,
+            "zn_ssim": 0.65225,
+            "zn_bandlimited_rmse": 0.8775,
+            "zn_bandlimited_pearson_r": 0.95394,
+            "zn_reduced_chi2": 160.81047,
+            "zn_bandlimited_reduced_chi2": 276.20631,
+            "na_rmse": 0.04741,
+            "na_pearson_r": 0.7001,
+            "na_ssim": 0.66858,
+            "na_bandlimited_rmse": 0.04723,
+            "na_bandlimited_pearson_r": 0.70158,
+            "na_reduced_chi2": 7.75772,
+            "na_bandlimited_reduced_chi2": 12.89513,
+            "in_pellet_na_zn_corr_pred": -0.26066,
+            "in_pellet_na_zn_corr_ref": 0.02297,
+            "in_pellet_na_zn_corr_abs_err": 0.28363,
+            "reaction_front_pos_err_um": 0.05331,
+            "mean_rmse": 0.46338,
+            "mean_pearson_r": 0.82692,
+            "mean_ssim": 0.66041,
+            "mean_bandlimited_rmse": 0.46237,
+            "mean_bandlimited_pearson_r": 0.82776,
+            "mean_reduced_chi2": 84.28409,
+            "mean_bandlimited_reduced_chi2": 144.55072
+          }
+        },
+        "43322": {
+          "fold_index": 1,
+          "matched_50um_scan": 43395,
+          "z_index": 14,
+          "provisional_stage_z": false,
+          "fitted_flux_scale_alpha": 0.56797,
+          "xct_guide_alignment": {
+            "xct_z_um": 338.89,
+            "pearson_r_50um": 0.7931
+          },
+          "metrics": {
+            "zn_rmse": 0.66135,
+            "zn_pearson_r": 0.96363,
+            "zn_ssim": 0.71602,
+            "zn_bandlimited_rmse": 0.66007,
+            "zn_bandlimited_pearson_r": 0.96379,
+            "zn_reduced_chi2": 55.25967,
+            "zn_bandlimited_reduced_chi2": 94.7868,
+            "na_rmse": 0.59669,
+            "na_pearson_r": 0.95395,
+            "na_ssim": 0.77949,
+            "na_bandlimited_rmse": 0.59284,
+            "na_bandlimited_pearson_r": 0.95469,
+            "na_reduced_chi2": 50.0742,
+            "na_bandlimited_reduced_chi2": 86.68573,
+            "in_pellet_na_zn_corr_pred": -0.77889,
+            "in_pellet_na_zn_corr_ref": -0.77941,
+            "in_pellet_na_zn_corr_abs_err": 0.00052,
+            "reaction_front_pos_err_um": 8.64437,
+            "mean_rmse": 0.62902,
+            "mean_pearson_r": 0.95879,
+            "mean_ssim": 0.74775,
+            "mean_bandlimited_rmse": 0.62646,
+            "mean_bandlimited_pearson_r": 0.95924,
+            "mean_reduced_chi2": 52.66693,
+            "mean_bandlimited_reduced_chi2": 90.73627
+          }
+        },
+        "43323": {
+          "fold_index": 2,
+          "matched_50um_scan": 43398,
+          "z_index": 17,
+          "provisional_stage_z": false,
+          "fitted_flux_scale_alpha": 0.54066,
+          "xct_guide_alignment": {
+            "xct_z_um": 50.56,
+            "pearson_r_50um": 0.8462
+          },
+          "metrics": {
+            "zn_rmse": 0.48057,
+            "zn_pearson_r": 0.81289,
+            "zn_ssim": 0.65507,
+            "zn_bandlimited_rmse": 0.48038,
+            "zn_bandlimited_pearson_r": 0.81316,
+            "zn_reduced_chi2": 9.10126,
+            "zn_bandlimited_reduced_chi2": 15.61889,
+            "na_rmse": 0.67403,
+            "na_pearson_r": 0.94974,
+            "na_ssim": 0.74153,
+            "na_bandlimited_rmse": 0.67273,
+            "na_bandlimited_pearson_r": 0.95007,
+            "na_reduced_chi2": 33.8528,
+            "na_bandlimited_reduced_chi2": 58.11278,
+            "in_pellet_na_zn_corr_pred": -0.07215,
+            "in_pellet_na_zn_corr_ref": -0.63139,
+            "in_pellet_na_zn_corr_abs_err": 0.55924,
+            "reaction_front_pos_err_um": 17.50201,
+            "mean_rmse": 0.5773,
+            "mean_pearson_r": 0.88132,
+            "mean_ssim": 0.6983,
+            "mean_bandlimited_rmse": 0.57655,
+            "mean_bandlimited_pearson_r": 0.88161,
+            "mean_reduced_chi2": 21.47703,
+            "mean_bandlimited_reduced_chi2": 36.86583
+          }
+        },
+        "43325": {
+          "fold_index": 3,
+          "matched_50um_scan": 43399,
+          "z_index": 18,
+          "provisional_stage_z": false,
+          "fitted_flux_scale_alpha": 0.54293,
+          "xct_guide_alignment": {
+            "xct_z_um": 12.37,
+            "pearson_r_50um": 0.8029
+          },
+          "metrics": {
+            "zn_rmse": 0.09835,
+            "zn_pearson_r": 0.05296,
+            "zn_ssim": 0.13296,
+            "zn_bandlimited_rmse": 0.09801,
+            "zn_bandlimited_pearson_r": 0.05325,
+            "zn_reduced_chi2": 46.35975,
+            "zn_bandlimited_reduced_chi2": 78.48919,
+            "na_rmse": 0.67418,
+            "na_pearson_r": 0.94679,
+            "na_ssim": 0.77157,
+            "na_bandlimited_rmse": 0.67378,
+            "na_bandlimited_pearson_r": 0.94704,
+            "na_reduced_chi2": 15.47567,
+            "na_bandlimited_reduced_chi2": 26.6032,
+            "in_pellet_na_zn_corr_pred": 0.76111,
+            "in_pellet_na_zn_corr_ref": -0.57222,
+            "in_pellet_na_zn_corr_abs_err": 1.33334,
+            "reaction_front_pos_err_um": 24.88052,
+            "mean_rmse": 0.38626,
+            "mean_pearson_r": 0.49988,
+            "mean_ssim": 0.45226,
+            "mean_bandlimited_rmse": 0.3859,
+            "mean_bandlimited_pearson_r": 0.50015,
+            "mean_reduced_chi2": 30.91771,
+            "mean_bandlimited_reduced_chi2": 52.54619
+          }
+        }
+      },
+      "mean_3_confirmed_slices": {
+        "mean_bandlimited_reduced_chi2": 60.0494,
+        "mean_bandlimited_rmse": 0.5296,
+        "mean_rmse": 0.5309,
+        "in_pellet_na_zn_corr_abs_err": 0.631,
+        "reaction_front_pos_err_um": 17.009
+      },
+      "std_3_confirmed_slices": {
+        "mean_bandlimited_reduced_chi2": 22.6234,
+        "mean_bandlimited_rmse": 0.1037,
+        "mean_rmse": 0.1044,
+        "in_pellet_na_zn_corr_abs_err": 0.5465,
+        "reaction_front_pos_err_um": 6.6375
+      },
+      "mean_all_4_slices_provisional_43324": {
+        "mean_bandlimited_reduced_chi2": 81.1748,
+        "mean_bandlimited_rmse": 0.5128,
+        "mean_rmse": 0.514,
+        "in_pellet_na_zn_corr_abs_err": 0.5442,
+        "reaction_front_pos_err_um": 12.7701
+      },
+      "std_all_4_slices_provisional_43324": {
+        "mean_bandlimited_reduced_chi2": 41.5055,
+        "mean_bandlimited_rmse": 0.0944,
+        "mean_rmse": 0.095,
+        "in_pellet_na_zn_corr_abs_err": 0.4966,
+        "reaction_front_pos_err_um": 9.3246
+      }
     }
   },
   "t2_43324_stage_z_sensitivity_bicubic": {
-    "note": "43324 -> 43345 (z=9) has correlation margin dr=0.0052 over 43346 (z=10); Stage 0A-2 motor check pending on SCARF.",
+    "note": "43324 -> 43345 (z=9) has correlation margin dr=0.0052 over 43346 (z=10) and is corroborated within 7.33 um by Stage 0A-2 3D DIAD XCT alignment.",
     "z9_43345_bandlimited_rmse": 0.3799,
     "z10_43346_bandlimited_rmse": 0.5999,
     "z9_43345_bandlimited_chi2": 83.034,

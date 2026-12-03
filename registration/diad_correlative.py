@@ -165,16 +165,45 @@ def align_xrdct_slice_to_diad_xct(
     z1 = min(nz, int(z1))
     chiralities = (False, True) if test_both_chiralities else (False,)
 
+    ny_t, nx_t = target.shape
+    t_flat = target.ravel()
+    t_ptp = float(np.ptp(t_flat))
+    if t_ptp < 1e-12:
+        t_bins = np.zeros(t_flat.size, dtype=np.int32)
+    else:
+        t_bins = np.clip(((t_flat - float(np.min(t_flat))) * (24.0 / t_ptp)).astype(np.int32), 0, 23) * 24
+    inv_n = 1.0 / float(t_flat.size)
+
     best_coarse = (-1.0, z0, False, 0, 0)
-    # Coarse integer shift + axial z + chirality sweep
-    max_int_shift = max(2, min(5, target.shape[0] // 5))
+    # Coarse integer shift + axial z + chirality sweep (±250 um physical search window at 1-px step)
+    max_int_shift = max(2, min(11, int(round(250.0 / max(float(xrd_pixel_um), 1.0)))))
+    m_pad = max_int_shift
     for flip_x in chiralities:
         for iz in range(z0, z1):
             cand = np.fliplr(stack[iz]) if flip_x else stack[iz]
+            if float(np.ptp(cand)) < 1e-12:
+                continue
+            padded = np.pad(cand, ((m_pad, m_pad), (m_pad, m_pad)), mode="edge")
             for dy in range(-max_int_shift, max_int_shift + 1):
+                y0_p = m_pad - dy
                 for dx in range(-max_int_shift, max_int_shift + 1):
-                    moved = _warp_2d_similarity(cand, float(dy), float(dx), 0.0, 1.0)
-                    score = normalized_mutual_information_2d(target, moved, bins=24)
+                    x0_p = m_pad - dx
+                    moved = padded[y0_p : y0_p + ny_t, x0_p : x0_p + nx_t]
+                    m_min = float(np.min(moved))
+                    m_ptp = float(np.max(moved)) - m_min
+                    if m_ptp < 1e-12:
+                        continue
+                    m_bins = np.clip(((moved.ravel() - m_min) * (24.0 / m_ptp)).astype(np.int32), 0, 23)
+                    pxy = np.bincount(t_bins + m_bins, minlength=576).reshape(24, 24) * inv_n
+                    px = np.sum(pxy, axis=1)
+                    py = np.sum(pxy, axis=0)
+                    nz_x = px > 0
+                    nz_y = py > 0
+                    nz_xy = pxy > 0
+                    hx = -float(np.sum(px[nz_x] * np.log(px[nz_x])))
+                    hy = -float(np.sum(py[nz_y] * np.log(py[nz_y])))
+                    hxy = -float(np.sum(pxy[nz_xy] * np.log(pxy[nz_xy])))
+                    score = (hx + hy) / (hxy + 1e-15)
                     if score > best_coarse[0]:
                         best_coarse = (score, iz, flip_x, dy, dx)
 
@@ -351,6 +380,22 @@ def run_diad_correlative_cli_audit(
     yx_stride: int = 2,
 ) -> Dict[str, Any]:
     """Stream-downsample DIAD 0.54 um XCT HDF5 and align 25 um & 50 um XRD-CT slices testing both x-chiralities."""
+    pre_stride = 1
+    pre_z0 = 0
+    pre_y0 = 0
+    pre_x0 = 0
+    orig_full_zyx: Optional[List[int]] = None
+    if Path(diad_xct_h5).is_file():
+        with h5py.File(diad_xct_h5, "r") as fh:
+            if "provenance_json" in fh.attrs:
+                prov = json.loads(str(fh.attrs["provenance_json"]))
+                pre_stride = int(prov.get("stride", 1))
+                pre_z0 = int(prov.get("z_range", [0, 0])[0])
+                pre_y0 = int(prov.get("y_range", [0, 0])[0])
+                pre_x0 = int(prov.get("x_range", [0, 0])[0])
+                if "full_shape_zyx" in prov:
+                    orig_full_zyx = [int(v) for v in prov["full_shape_zyx"]]
+
     xct_sub, full_zyx, ds_name = read_savu_or_zyx_slab(
         diad_xct_h5, z0=0, z1=None, z_stride=z_stride, yx_stride=yx_stride, dataset_path=dataset_path
     )
@@ -358,44 +403,102 @@ def run_diad_correlative_cli_audit(
     eff_z_vox_um = xct_voxel_um * z_stride
 
     # Calibrated kb_cs_x center is 1280.50 px in full 2560-px DIAD coordinates; scale if file is smaller test volume
-    scale_x = full_zyx[2] / 2560.0
-    scale_y = full_zyx[1] / 2560.0
+    orig_nx = orig_full_zyx[2] if orig_full_zyx is not None else full_zyx[2] * pre_stride
+    orig_ny = orig_full_zyx[1] if orig_full_zyx is not None else full_zyx[1] * pre_stride
     fov_center_sub = (
-        0.5 * (xct_sub.shape[1] - 1) if abs(scale_y - 1.0) > 0.1 else (1280.5 / yx_stride),
-        0.5 * (xct_sub.shape[2] - 1) if abs(scale_x - 1.0) > 0.1 else (1280.5 / yx_stride),
+        0.5 * (xct_sub.shape[1] - 1) if abs(orig_ny / 2560.0 - 1.0) > 0.1 else ((1280.5 - pre_y0) / (pre_stride * yx_stride)),
+        0.5 * (xct_sub.shape[2] - 1) if abs(orig_nx / 2560.0 - 1.0) > 0.1 else ((1280.5 - pre_x0) / (pre_stride * yx_stride)),
     )
 
     results_25um: Dict[str, Any] = {}
     first_pair_vis: Optional[Tuple[np.ndarray, np.ndarray, str]] = None
+    blurred_25_cache: Optional[np.ndarray] = None
 
     for sid in (43322, 43323, 43324, 43325):
         p25 = xrdct_dir / f"k11-{sid}-diffraction-DiffInt_Mask_Azz_Txt.nxs"
         if not p25.exists():
             continue
         rec25, _ = _reconstruct_total_bragg_slice_from_nxs(p25, apply_50um_theta_offset_deg=0.0)
-        blurred_25 = blur_xct_to_xrdct_grid(
-            xct_sub,
-            xct_voxel_um=eff_yx_vox_um,
-            xrd_pixel_um=25.0,
-            beam_thickness_um=25.0 * (eff_yx_vox_um / eff_z_vox_um),
-            target_yx_shape=rec25.shape,
-            fov_center_yx_vox=fov_center_sub,
-        )
+        if blurred_25_cache is None or blurred_25_cache.shape[1:] != rec25.shape:
+            blurred_25_cache = blur_xct_to_xrdct_grid(
+                xct_sub,
+                xct_voxel_um=eff_yx_vox_um,
+                xrd_pixel_um=25.0,
+                beam_thickness_um=25.0 * (eff_yx_vox_um / eff_z_vox_um),
+                target_yx_shape=rec25.shape,
+                fov_center_yx_vox=fov_center_sub,
+            )
         aln = align_xrdct_slice_to_diad_xct(
             xrd_total_yx=rec25,
-            blurred_xct_zyx=blurred_25,
+            blurred_xct_zyx=blurred_25_cache,
             xct_voxel_um=eff_z_vox_um,
             xrd_pixel_um=25.0,
             test_both_chiralities=True,
         )
         d = aln.to_dict()
-        d["best_full_xct_z_vox"] = round(aln.best_z_center_vox * z_stride, 2)
+        full_z_vox = pre_z0 + aln.best_z_center_vox * z_stride * pre_stride
+        d["best_full_xct_z_vox"] = round(full_z_vox, 2)
+        d["best_full_xct_z_um"] = round(full_z_vox * 0.54, 2)
         results_25um[str(sid)] = d
         if first_pair_vis is None:
-            iz = int(np.clip(round(aln.best_z_center_vox), 0, blurred_25.shape[0] - 1))
-            sl = np.fliplr(blurred_25[iz]) if aln.flip_x else blurred_25[iz]
+            iz = int(np.clip(round(aln.best_z_center_vox), 0, blurred_25_cache.shape[0] - 1))
+            sl = np.fliplr(blurred_25_cache[iz]) if aln.flip_x else blurred_25_cache[iz]
             warped = _warp_2d_similarity(sl, aln.shift_yx_xrd_px[0], aln.shift_yx_xrd_px[1], aln.rotation_deg, aln.scale)
             first_pair_vis = (rec25, warped, f"k11-{sid} (flip_x={aln.flip_x}, r={aln.pearson_r:.3f})")
+
+    # Also align any available 50 um XRD-CT scans (+47.5 deg corrected, 51.3158 um physical step across 975 um span)
+    results_50um: Dict[str, Any] = {}
+    blurred_50_cache: Optional[np.ndarray] = None
+    scan_50_candidates = list(range(43336, 43348)) + list(range(43393, 43401))
+    for sid50 in scan_50_candidates:
+        p50 = xrdct_dir / f"k11-{sid50}-diffraction-DiffInt_Mask_Azz_Txt_50um.nxs"
+        if not p50.exists():
+            p50 = xrdct_dir / f"k11-{sid50}-diffraction-DiffInt_Mask_Azz_Txt.nxs"
+        if not p50.exists():
+            continue
+        rec50, _ = _reconstruct_total_bragg_slice_from_nxs(p50, apply_50um_theta_offset_deg=47.5)
+        step_50_um = 975.0 / max(1, rec50.shape[1] - 1)
+        if blurred_50_cache is None or blurred_50_cache.shape[1:] != rec50.shape:
+            blurred_50_cache = blur_xct_to_xrdct_grid(
+                xct_sub,
+                xct_voxel_um=eff_yx_vox_um,
+                xrd_pixel_um=step_50_um,
+                beam_thickness_um=50.0 * (eff_yx_vox_um / eff_z_vox_um),
+                target_yx_shape=rec50.shape,
+                fov_center_yx_vox=fov_center_sub,
+            )
+        aln50 = align_xrdct_slice_to_diad_xct(
+            xrd_total_yx=rec50,
+            blurred_xct_zyx=blurred_50_cache,
+            xct_voxel_um=eff_z_vox_um,
+            xrd_pixel_um=step_50_um,
+            test_both_chiralities=True,
+        )
+        d50 = aln50.to_dict()
+        full_z50 = pre_z0 + aln50.best_z_center_vox * z_stride * pre_stride
+        d50["best_full_xct_z_vox"] = round(full_z50, 2)
+        d50["best_full_xct_z_um"] = round(full_z50 * 0.54, 2)
+        results_50um[str(sid50)] = d50
+
+    correlative_axial_pairing: Dict[str, Any] = {}
+    if results_25um and results_50um:
+        for sid25_s, r25 in results_25um.items():
+            z25_um = float(r25["best_full_xct_z_um"])
+            ranked50 = sorted(
+                ((s50, abs(float(r50["best_full_xct_z_um"]) - z25_um), float(r50["best_full_xct_z_um"])) for s50, r50 in results_50um.items()),
+                key=lambda t: t[1],
+            )
+            best50 = ranked50[0]
+            runner50 = ranked50[1] if len(ranked50) > 1 else ranked50[0]
+            correlative_axial_pairing[sid25_s] = {
+                "z_25um_on_xct_um": z25_um,
+                "nearest_50um_scan": int(best50[0]),
+                "nearest_50um_z_on_xct_um": best50[2],
+                "abs_dz_nearest_um": round(best50[1], 2),
+                "runner_up_50um_scan": int(runner50[0]),
+                "runner_up_50um_z_on_xct_um": runner50[2],
+                "abs_dz_runner_up_um": round(runner50[1], 2),
+            }
 
     raw_stage_meta = (
         read_dls_k11_raw_stage_z(dls_raw_nexus_dir)
@@ -414,6 +517,8 @@ def run_diad_correlative_cli_audit(
         "full_volume_shape_zyx": list(full_zyx),
         "stream_strides_zyx": [z_stride, yx_stride, yx_stride],
         "scans_25um_alignment": results_25um,
+        "scans_50um_alignment": results_50um,
+        "correlative_xct_axial_pairing": correlative_axial_pairing,
         "dls_raw_nexus_stage_z_audit": raw_stage_meta,
     }
     out_json.parent.mkdir(parents=True, exist_ok=True)

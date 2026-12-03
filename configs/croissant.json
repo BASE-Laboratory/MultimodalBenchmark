@@ -36,10 +36,10 @@
   "@type": "sc:Dataset",
   "name": "Zn-13X-Bench",
   "conformsTo": "http://mlcommons.org/croissant/1.0",
-  "description": "Real multi-resolution synchrotron XCT and XRD-CT pairs with physics-based OpenImpala transport scoring for tomographic super-resolution, chemical fusion, and cross-beamline registration, built on Green et al., Scientific Data 12, 329 (2025).",
+  "description": "Zn-13X-Bench: real-paired synchrotron resolution ladder and XRD-CT phase maps with physical metrics computed with OpenImpala, built on the Zn-13X dataset (Green et al., Scientific Data 12, 329, 2025).",
   "license": "https://creativecommons.org/licenses/by/4.0/",
   "url": "https://github.com/BASE-Laboratory/MultimodalBenchmark",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "creator": [
     {"@type": "sc:Person", "name": "James Le Houx", "affiliation": {"@type": "sc:Organization", "name": "University of Greenwich & The Faraday Institution"}},
     {"@type": "sc:Person", "name": "Calum Green", "affiliation": {"@type": "sc:Organization", "name": "Imperial College London (work conducted)"}},
@@ -50,7 +50,7 @@
     {"@type": "sc:Person", "name": "Killian Gmyrek", "affiliation": {"@type": "sc:Organization", "name": "Imperial College London"}},
     {"@type": "sc:Person", "name": "Daniele Dini", "affiliation": {"@type": "sc:Organization", "name": "Imperial College London"}}
   ],
-  "citation": "Green, C. et al., Three-dimensional, multimodal synchrotron data for machine learning applications, Scientific Data 12, 329 (2025). https://doi.org/10.1038/s41597-025-04605-9",
+  "citation": "Green, C., Ahmed, S., Marathe, S., Perera, L., Leonardi, A., Gmyrek, K., Dini, D. & Le Houx, J., Three-dimensional, multimodal synchrotron data for machine learning applications, Scientific Data 12, 329 (2025). https://doi.org/10.1038/s41597-025-04605-9",
   "isBasedOn": [
     "https://doi.org/10.1038/s41597-025-04605-9",
     "https://doi.org/10.5281/zenodo.13329639",
@@ -61,13 +61,13 @@
     "https://doi.org/10.5281/zenodo.13327692",
     "https://doi.org/10.5281/zenodo.14245751"
   ],
-  "citeAs": "@article{green2025multimodal, title={Three-dimensional, multimodal synchrotron data for machine learning applications}, author={Green, Calum and others}, journal={Scientific Data}, volume={12}, pages={329}, year={2025}, doi={10.1038/s41597-025-04605-9}}",
+  "citeAs": "@article{green2025multimodal, title={Three-dimensional, multimodal synchrotron data for machine learning applications}, author={Green, Calum and Ahmed, Sharif and Marathe, Shashidhara and Perera, Liam and Leonardi, Alberto and Gmyrek, Killian and Dini, Daniele and Le Houx, James}, journal={Scientific Data}, volume={12}, pages={329}, year={2025}, doi={10.1038/s41597-025-04605-9}}",
   "distribution": [
     {
       "@type": "cr:FileObject",
       "@id": "splits-json",
       "name": "benchmark_splits_v1.json",
-      "description": "Leakage-free LR-voxel-buffered T1 axial splits and 4-fold Leave-One-Slice-Out T2 XRD-CT splits.",
+      "description": "Leakage-free low-resolution-voxel-buffered T1 axial splits and 4-fold leave-one-slice-out T2 XRD-CT splits.",
       "contentUrl": "splits/benchmark_splits_v1.json",
       "encodingFormat": "application/json"
     },
@@ -75,7 +75,7 @@
       "@type": "cr:FileObject",
       "@id": "transforms-json",
       "name": "i13_benchmark_transforms.json",
-      "description": "Frozen 7-DOF similarity transforms and ruby-sphere calibrated magnification ratios (1.604x, 2.026x, 2.493x, 5.051x, 8.101x).",
+      "description": "7-DOF similarity transforms and fiducial-calibrated ratios across the I13-2 resolution ladder (1.604x, 2.026x, 2.493x, 5.051x, and exploratory 8.101x).",
       "contentUrl": "configs/i13_benchmark_transforms.json",
       "encodingFormat": "application/json"
     },
@@ -86,14 +86,22 @@
       "description": "Formal specifications for Tasks T1, T2, T3, and optional T4, including primary raw_float32 and secondary cleaned_dering_v1 tracks.",
       "contentUrl": "configs/tasks/tasks.yaml",
       "encodingFormat": "application/x-yaml"
+    },
+    {
+      "@type": "cr:FileObject",
+      "@id": "stage0c-yaml",
+      "name": "stage0c_cross_beamline_regions.yaml",
+      "description": "Stage 0C cross-beamline 7-DOF fiducial-versus-pellet registration audit and 2x2x2 octant deformation regions between I13-2 and DIAD.",
+      "contentUrl": "configs/stage0c_cross_beamline_regions.yaml",
+      "encodingFormat": "application/x-yaml"
     }
   ],
   "recordSet": [
     {
       "@type": "cr:RecordSet",
       "@id": "t1_xct_super_resolution",
-      "name": "T1: Real-Pair Synchrotron XCT Super-Resolution",
-      "description": "Paired DLS I13-2 float32 sub-volumes across 1.604x, 2.026x, 2.493x, 5.051x, and 8.101x ratios above the ruby shadow, supporting Synthetic-vs-Real training comparisons scored by PSNR, SSIM, 3D FSC, and OpenImpala transport.",
+      "name": "T1: Real-Paired Synchrotron XCT Super-Resolution",
+      "description": "Real-paired I13-2 float32 sub-volumes across the resolution ladder (1.604x, 2.026x, 2.493x, 5.051x, and exploratory 8.101x) above the ruby shadow, comparing synthetic degradation, semi-synthetic controls, and real-paired training with image metrics and physical metrics computed with OpenImpala.",
       "field": [
         {
           "@type": "cr:Field",
@@ -114,8 +122,8 @@
     {
       "@type": "cr:RecordSet",
       "@id": "t2_chemical_fusion_loso",
-      "name": "T2: Chemical Super-Resolution and Fusion (4-Fold LOSO)",
-      "description": "50 um DIAD XRD-CT Na/Zn maps + co-registered 0.54 um DIAD XCT paired with 25 um XRD-CT reference slices at z = 9, 14, 17, 18, scored up to the measured 25 um FRC resolution cutoff (k <= 0.43 cyc/px).",
+      "name": "T2: XRD-CT Phase Map Super-Resolution and Fusion (4-Fold LOSO)",
+      "description": "Real-paired 50 um DIAD XRD-CT phase maps + co-registered 0.54 um DIAD XCT paired with 25 um XRD-CT reference phase maps at z = 9, 14, 17, 18, scored up to the measured 25 um FRC cut-off (k <= 0.43 cyc/px).",
       "field": [
         {
           "@type": "cr:Field",
@@ -129,8 +137,8 @@
     {
       "@type": "cr:RecordSet",
       "@id": "t3_cross_beamline_registration",
-      "name": "T3: Cross-Beamline Tomographic Registration (Gated on Stage 0C)",
-      "description": "Unaligned DLS I13-2 (1.625 um) and DLS K11 DIAD (0.54 um) float32 XCT volumes scored against Stage 0C fiducial-verified 7-DOF transform on fiducial TRE, scale recovery, and octant residual drift.",
+      "name": "T3: Cross-Beamline Tomographic Registration",
+      "description": "Real-paired unaligned I13-2 (1.625 um voxel size) and DIAD (0.54 um voxel size) float32 XCT volumes scored against the Stage 0C 7-DOF audit (117.12 um pellet-vs-fiducial settling) on fiducial TRE, scale error, octant residual drift, and physical metrics computed with OpenImpala.",
       "field": [
         {
           "@type": "cr:Field",
@@ -145,7 +153,7 @@
       "@type": "cr:RecordSet",
       "@id": "t4_sparse_view_xrdct",
       "name": "T4: Sparse-View XRD-CT Reconstruction (Optional Extension)",
-      "description": "Angularly subsampled 25 um XRD-CT sinograms paired with full 40 x 79 reference reconstructions, scored by variance-weighted residual and 2D FRC.",
+      "description": "Semi-synthetic angularly subsampled 25 um XRD-CT sinograms paired with full 40 x 79 reference phase map reconstructions, scored by variance-weighted residual and 2D FRC.",
       "field": [
         {
           "@type": "cr:Field",

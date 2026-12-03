@@ -198,6 +198,41 @@ def evaluate_bundles(
                 pred_mapped_octants_xyz_um=pred_bundle.get("mapped_octants_xyz_um"),
             )
         )
+        if "pred" in pred_bundle and "pred" in ref_bundle and np.asarray(ref_bundle["pred"]).ndim == 3:
+            from .metrics.transport import calibrate_frozen_pore_threshold
+
+            vox_t3 = float(inferred_vox) if inferred_vox is not None else 0.54
+            ref_crop = np.asarray(ref_bundle["pred"], dtype=np.float32)
+            pred_crop = np.asarray(pred_bundle["pred"], dtype=np.float32)
+            r_iqr = float(np.percentile(ref_crop, 85.0) - np.percentile(ref_crop, 15.0)) + 1e-12
+            p_iqr = float(np.percentile(pred_crop, 85.0) - np.percentile(pred_crop, 15.0)) + 1e-12
+            # Only rescale if submission was saved in raw uncalibrated units (>8x scale mismatch, e.g. uint8/HU vs linear mu)
+            if (p_iqr / r_iqr > 8.0 or r_iqr / p_iqr > 8.0) and p_iqr > 1e-9:
+                p_med = float(np.median(pred_crop))
+                r_med = float(np.median(ref_crop))
+                pred_crop = ((pred_crop - p_med) * (r_iqr / p_iqr) + r_med).astype(np.float32)
+
+            tau_t3 = calibrate_frozen_pore_threshold(ref_crop, mask=mask)
+            ref_pore_bin = (ref_crop < tau_t3).astype(np.uint8)
+            pred_pore_bin = (pred_crop < tau_t3).astype(np.uint8)
+            if with_transport:
+                t3_trans = compute_transport_discrepancy(
+                    pred_pore_bin,
+                    ref_pore_bin,
+                    inputs_are_grayscale=False,
+                    voxel_size_um=vox_t3,
+                )
+                t3_trans["frozen_threshold_value"] = float(tau_t3)
+                metrics.update(t3_trans)
+            if with_mechanics:
+                metrics.update(
+                    compute_mechanics_discrepancy(
+                        (1 - pred_pore_bin).astype(np.uint8),
+                        (1 - ref_pore_bin).astype(np.uint8),
+                        inputs_are_grayscale=False,
+                        voxel_size_um=vox_t3,
+                    )
+                )
 
     elif spec.task_id == "t4":
         pred_rec = np.asarray(pred_bundle["recon"], dtype=np.float64)
