@@ -330,7 +330,7 @@ def run_xrdct_classical_suite(
 
         # Row 2: Optional Task T4 Sparse-View Reconstruction (20/79 projections on k11-43322)
         im4 = axes[1, 0].imshow(t4_plot_43322["fbp_20"], cmap="viridis", vmin=0.0, vmax=vmax_zn, origin="lower")
-        axes[1, 0].set_title("e) T4 FBP (20/79 views, ~4×)\nStreak artifacts across pores", fontsize=9.5)
+        axes[1, 0].set_title("e) T4 FBP (20/79 views, ~4×)\nStreak artefacts across pores", fontsize=9.5)
         plt.colorbar(im4, ax=axes[1, 0], fraction=0.046)
 
         im5 = axes[1, 1].imshow(t4_plot_43322["sirt_20"], cmap="viridis", vmin=0.0, vmax=vmax_zn, origin="lower")

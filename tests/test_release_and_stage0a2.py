@@ -82,10 +82,21 @@ def test_croissant_validation_and_ome_zarr_v04_release_packager(tmp_path: Path) 
         zn_sigma2=np.full((40, 40), 0.1, dtype=np.float32),
         na_sigma2=np.full((40, 40), 0.1, dtype=np.float32),
     )
-    rel = build_derived_release_package(tmp_path / "release", repo_root=repo_root, xrdct_bundles_dir=xdir)
+    rel = build_derived_release_package(
+        tmp_path / "release",
+        repo_root=repo_root,
+        xrdct_bundles_dir=xdir,
+        t1_tracks_dir=tmp_path,
+    )
     assert rel["lite_under_2gb"] is True
-    assert rel["num_ome_zarr_stores"] == 1
+    assert rel["num_ome_zarr_stores"] == 2
+    assert rel["version"] == "2.0.1"
+    assert "metadata/croissant.json" in rel["sha256"]
     assert (tmp_path / "release" / "metadata" / "zenodo_derived_metadata.json").exists()
+
+    croissant_raw = (repo_root / "configs" / "croissant.json").read_text(encoding="utf-8")
+    assert "and others" not in croissant_raw
+    assert json.loads(croissant_raw)["version"] == "2.0.1"
 
 
 def test_latex_booktabs_score_aggregator(tmp_path: Path) -> None:
@@ -101,3 +112,71 @@ def test_latex_booktabs_score_aggregator(tmp_path: Path) -> None:
     assert r"\toprule" in tex
     assert "OpenLSR-X (real)" in tex
     assert r"\pm" in tex
+
+
+def test_t3_registration_baseline_suite_end_to_end(tmp_path: Path) -> None:
+    import subprocess
+    import sys
+    import yaml
+
+    from baselines.run_t3_registration_suite import run_t3_registration_baselines
+
+    repo_root = Path(__file__).resolve().parents[1]
+    help_proc = subprocess.run(
+        [sys.executable, "-m", "baselines.run_t3_registration_suite", "--help"],
+        cwd=str(repo_root),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert help_proc.returncode == 0, help_proc.stderr
+
+    zz, yy, xx = np.indices((16, 20, 20), dtype=np.float32)
+    pores = ((np.sin(zz * 0.6) + np.cos(yy * 0.5) + np.sin(xx * 0.5)) < 0.2).astype(np.float32)
+    fixed_diad = (50.0 - 30.0 * pores).astype(np.float32)
+    moving_i13 = (120.0 - 70.0 * pores).astype(np.float32)
+
+    stage0c_yaml = tmp_path / "stage0c_mock.yaml"
+    stage0c_yaml.write_text(
+        yaml.safe_dump(
+            {
+                "stage0c_status": "GLOBAL_SIMILARITY_CERTIFIED",
+                "fiducial_transform": {
+                    "euler_xyz_rad": [0.0, 0.0, 0.0],
+                    "translation_xyz_um": [0.5, -0.5, 0.5],
+                    "scale": 1.0,
+                    "center_xyz_um": [5.0, 5.0, 4.0],
+                },
+                "global_pellet_transform": {
+                    "euler_xyz_rad": [0.0, 0.0, 0.0],
+                    "translation_xyz_um": [0.5, -0.5, 0.5],
+                    "scale": 1.0,
+                    "center_xyz_um": [5.0, 5.0, 4.0],
+                },
+                "certified_octants": [
+                    {"octant_zyx_index": [0, 0, 0], "bbox_zyx": [0, 8, 0, 10, 0, 10], "certified": True},
+                    {"octant_zyx_index": [1, 1, 1], "bbox_zyx": [8, 16, 10, 20, 10, 20], "certified": True},
+                ],
+            },
+            sort_keys=False,
+        ),
+        encoding="utf-8",
+    )
+
+    rep = run_t3_registration_baselines(
+        fixed_diad_zyx=fixed_diad,
+        moving_i13_zyx=moving_i13,
+        stage0c_yaml=stage0c_yaml,
+        out_dir=tmp_path / "t3_out",
+        diad_spacing_zyx_um=(1.0, 1.0, 1.0),
+        i13_spacing_zyx_um=(1.0, 1.0, 1.0),
+        seeds=(42, 137),
+        with_transport=True,
+        max_iterations=10,
+    )
+    assert rep["num_runs"] == 6  # nominal_header + 2x 3dof + 2x 7dof + demons_deformable
+    for r in rep["runs"]:
+        assert "fiducial_tre_mean_um" in r["metrics"]
+        assert "porosity_abs_err" in r["metrics"]
+        assert "tortuosity_rel_err" in r["metrics"]
+

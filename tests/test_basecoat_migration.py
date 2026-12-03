@@ -455,6 +455,7 @@ def test_all_pipeline_clis_exist_and_prepare_baseline_inputs_end_to_end(tmp_path
         ["-m", "preprocessing.extract_benchmark_tracks", "--help"],
         ["-m", "preprocessing.prepare_baseline_inputs", "--help"],
         ["-m", "baselines.learned", "--help"],
+        ["-m", "baselines.run_t3_registration_suite", "--help"],
         ["evaluate.py", "--help"],
     ]
     for args in cli_modules:

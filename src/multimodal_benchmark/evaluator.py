@@ -198,6 +198,29 @@ def evaluate_bundles(
                 pred_mapped_octants_xyz_um=pred_bundle.get("mapped_octants_xyz_um"),
             )
         )
+        if "pred" in pred_bundle and "pred" in ref_bundle and np.asarray(ref_bundle["pred"]).ndim == 3:
+            vox_t3 = float(inferred_vox) if inferred_vox is not None else 0.54
+            if with_transport:
+                metrics.update(
+                    compute_transport_discrepancy(
+                        pred_bundle["pred"],
+                        ref_bundle["pred"],
+                        inputs_are_grayscale=True,
+                        voxel_size_um=vox_t3,
+                        mask=mask,
+                        report_threshold_sensitivity=report_threshold_sensitivity,
+                    )
+                )
+            if with_mechanics:
+                metrics.update(
+                    compute_mechanics_discrepancy(
+                        pred_bundle["pred"],
+                        ref_bundle["pred"],
+                        inputs_are_grayscale=True,
+                        voxel_size_um=vox_t3,
+                        mask=mask,
+                    )
+                )
 
     elif spec.task_id == "t4":
         pred_rec = np.asarray(pred_bundle["recon"], dtype=np.float64)

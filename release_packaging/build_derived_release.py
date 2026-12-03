@@ -133,11 +133,21 @@ def validate_croissant_jsonld(croissant_path: Path | str) -> Dict[str, Any]:
     }
 
 
-def build_zenodo_derived_metadata(version: str = "2.0.0") -> Dict[str, Any]:
+def _sha256_file(path: Path) -> str:
+    import hashlib
+
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def build_zenodo_derived_metadata(version: str = "2.0.1") -> Dict[str, Any]:
     """Generate Zenodo REST API `metadata` block with explicit `isDerivedFrom` provenance links."""
     return {
         "upload_type": "dataset",
-        "title": "Zn-13X-Bench: Verified Multi-Resolution Synchrotron XCT & XRD-CT Pairs and Physics-Scoring Suite",
+        "title": "Zn-13X-Bench: Real-Paired Synchrotron Resolution Ladder, XRD-CT Phase Maps, and Physical-Metrics Suite",
         "version": version,
         "license": "cc-by-4.0",
         "creators": [
@@ -151,11 +161,11 @@ def build_zenodo_derived_metadata(version: str = "2.0.0") -> Dict[str, Any]:
             {"name": "Dini, Daniele", "affiliation": "Imperial College London"},
         ],
         "description": (
-            "Derived benchmark release accompanying Zn-13X-Bench, built upon Green et al., Scientific Data 12, 329 "
-            "(2025). Provides 32-bit-refitted 7-DOF similarity transforms at ruby-calibrated magnification ratios, two-track "
-            "32-bit float sub-volumes (raw_float32 primary and cleaned_dering_v1 secondary with difference maps), "
-            "continuum-subtracted and rotation-aligned 25 um / 50 um DIAD XRD-CT Na/Zn abundance and variance maps, "
-            "LR-voxel leakage-free splits, and Croissant 1.0 metadata."
+            "Derived benchmark release for Zn-13X-Bench, built on the Zn-13X dataset (Green et al., Scientific Data 12, "
+            "329, 2025). Provides 7-DOF similarity transforms calibrated with fiducials across the I13-2 resolution "
+            "ladder, two-track 32-bit float real-paired sub-volumes (raw_float32 primary and cleaned_dering_v1 secondary "
+            "with difference maps), continuum-subtracted and rotation-aligned 25 um and 50 um DIAD XRD-CT phase maps "
+            "with odd/even variance maps, leakage-free splits, and Croissant 1.0 metadata."
         ),
         "related_identifiers": [
             {"identifier": doi, "relation": rel, "resource_type": "dataset" if "zenodo" in doi else "publication-article"}
@@ -165,7 +175,7 @@ def build_zenodo_derived_metadata(version: str = "2.0.0") -> Dict[str, Any]:
             "synchrotron tomography",
             "super-resolution",
             "XRD-CT",
-            "multimodal fusion",
+            "phase map",
             "porous media transport",
             "NeurIPS Datasets and Benchmarks",
             "Croissant",
@@ -177,13 +187,15 @@ def build_derived_release_package(
     out_dir: Path | str,
     repo_root: Optional[Path | str] = None,
     xrdct_bundles_dir: Optional[Path | str] = None,
+    t1_tracks_dir: Optional[Path | str] = None,
+    stage0c_yaml: Optional[Path | str] = None,
 ) -> Dict[str, Any]:
     """Assemble the derived Zenodo + Hugging Face `zn13x_bench_lite` release directory."""
     root = Path(repo_root) if repo_root is not None else Path(__file__).resolve().parents[1]
     dest = Path(out_dir)
     dest.mkdir(parents=True, exist_ok=True)
 
-    # 1. Validate and copy Croissant 1.0, Datasheet, Frozen 7-DOF Transforms, and Splits
+    # 1. Validate and copy Croissant 1.0, Datasheet, 7-DOF Transforms, and Splits
     croissant_src = root / "configs" / "croissant.json"
     croissant_check = validate_croissant_jsonld(croissant_src)
     if not croissant_check["valid"]:
@@ -196,7 +208,11 @@ def build_derived_release_package(
 
     shutil.copy2(croissant_src, dest / "metadata" / "croissant.json")
     shutil.copy2(root / "DATASHEET.md", dest / "metadata" / "DATASHEET.md")
+    shutil.copy2(root / "CITATION.cff", dest / "metadata" / "CITATION.cff")
     shutil.copy2(root / "configs" / "i13_benchmark_transforms.json", dest / "transforms" / "i13_benchmark_transforms.json")
+    shutil.copy2(root / "configs" / "i13_certified_regions.yaml", dest / "transforms" / "i13_certified_regions.yaml")
+    if stage0c_yaml is not None and Path(stage0c_yaml).is_file():
+        shutil.copy2(Path(stage0c_yaml), dest / "transforms" / "stage0c_cross_beamline_regions.yaml")
     shutil.copy2(root / "splits" / "benchmark_splits_v1.json", dest / "splits" / "benchmark_splits_v1.json")
 
     zenodo_meta = build_zenodo_derived_metadata()
@@ -206,7 +222,7 @@ def build_derived_release_package(
 
     exported_zarr_stores: List[str] = []
 
-    # 2. Export calibrated 25 um & 50 um XRD-CT reference bundles as OME-Zarr v0.4 + lite package if present
+    # 2. Export calibrated 25 um & 50 um XRD-CT phase map bundles as OME-Zarr v0.4 + lite package if present
     if xrdct_bundles_dir is not None and Path(xrdct_bundles_dir).exists():
         xdir = Path(xrdct_bundles_dir)
         zarr_out_dir = dest / "xrdct_calibrated_ome_zarr"
@@ -217,7 +233,6 @@ def build_derived_release_package(
         for npz_path in sorted(xdir.glob("pair_25um_*.npz")):
             shutil.copy2(npz_path, lite_xrd_dir / npz_path.name)
             with np.load(npz_path) as d:
-                # 4-channel 25 um stack: [zn_25um, na_25um, zn_sigma2, na_sigma2]
                 stack_25 = np.stack(
                     [d["zn_25um"], d["na_25um"], d["zn_sigma2"], d["na_sigma2"]], axis=0
                 ).astype(np.float32)
@@ -238,14 +253,46 @@ def build_derived_release_package(
                 )
                 exported_zarr_stores.append(str(zpath))
 
-    total_bytes = sum(f.stat().st_size for f in dest.rglob("*") if f.is_file())
+    # 3. Copy or convert extracted T1 float32 OME-Zarr stores / lite 4x previews if present
+    dest_resolved = dest.resolve()
+    if t1_tracks_dir is not None and Path(t1_tracks_dir).exists():
+        tdir = Path(t1_tracks_dir).resolve()
+        t1_zarr_dest = dest / "t1_xct_ome_zarr"
+        lite_t1_dest = dest / "lite" / "t1_xct_lite"
+        for zstore in sorted(tdir.rglob("*.ome.zarr")):
+            if zstore.is_dir() and not zstore.resolve().is_relative_to(dest_resolved):
+                t1_zarr_dest.mkdir(parents=True, exist_ok=True)
+                target_z = t1_zarr_dest / zstore.name
+                if target_z.exists():
+                    shutil.rmtree(target_z)
+                shutil.copytree(zstore, target_z)
+                exported_zarr_stores.append(str(target_z))
+        for lite_f in sorted(tdir.rglob("*lite*")):
+            if lite_f.is_file() and not lite_f.resolve().is_relative_to(dest_resolved):
+                lite_t1_dest.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(lite_f, lite_t1_dest / lite_f.name)
+
+    all_files = sorted(f for f in dest.rglob("*") if f.is_file())
+    total_bytes = sum(f.stat().st_size for f in all_files)
+    lite_bytes = sum(f.stat().st_size for f in (dest / "lite").rglob("*") if f.is_file())
+    sha256_by_relpath = {
+        str(f.relative_to(dest)): _sha256_file(f)
+        for f in all_files
+        if not any(part.endswith(".ome.zarr") for part in f.parts)
+    }
+
     manifest_summary = {
+        "version": "2.0.1",
+        "code_licence": "BSD-3-Clause",
+        "data_licence": "CC-BY-4.0",
         "release_dir": str(dest),
         "croissant_validation": croissant_check,
         "num_ome_zarr_stores": len(exported_zarr_stores),
         "ome_zarr_stores": exported_zarr_stores,
         "total_size_mb": round(total_bytes / (1024.0 * 1024.0), 3),
-        "lite_under_2gb": bool(total_bytes < 2 * (1024**3)),
+        "lite_size_mb": round(lite_bytes / (1024.0 * 1024.0), 3),
+        "lite_under_2gb": bool(lite_bytes < 2 * (1024**3)),
+        "sha256": sha256_by_relpath,
     }
     (dest / "release_manifest.json").write_text(json.dumps(manifest_summary, indent=2), encoding="utf-8")
     return manifest_summary
@@ -260,11 +307,25 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         default=Path("outputs/classical_baselines/xrdct_bundles"),
         help="Optional directory of calibrated 25/50 um XRD-CT .npz bundles to convert to OME-Zarr v0.4.",
     )
+    parser.add_argument(
+        "--t1-tracks-dir",
+        type=Path,
+        default=Path("outputs/derived_tracks_float32"),
+        help="Optional directory containing extracted T1 float32 OME-Zarr stores and lite previews.",
+    )
+    parser.add_argument(
+        "--stage0c-yaml",
+        type=Path,
+        default=Path("outputs/stage0c_cross_beamline_regions.yaml"),
+        help="Optional Stage 0C certified cross-beamline transform YAML.",
+    )
     args = parser.parse_args(argv)
 
     summary = build_derived_release_package(
         out_dir=args.out_dir,
         xrdct_bundles_dir=args.xrdct_bundles_dir,
+        t1_tracks_dir=args.t1_tracks_dir,
+        stage0c_yaml=args.stage0c_yaml,
     )
     print(json.dumps(summary, indent=2))
     return 0
@@ -272,3 +333,4 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
