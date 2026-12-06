@@ -152,7 +152,7 @@ def build_zenodo_derived_metadata(version: str = "2.0.1") -> Dict[str, Any]:
         "license": "cc-by-4.0",
         "creators": [
             {"name": "Le Houx, James", "affiliation": "University of Greenwich; The Faraday Institution"},
-            {"name": "Green, Calum", "affiliation": "Imperial College London (work conducted)"},
+            {"name": "Green, Calum", "affiliation": "Imperial College London"},
             {"name": "Ahmed, Sharif", "affiliation": "Diamond Light Source"},
             {"name": "Marathe, Shashidhara", "affiliation": "Diamond Light Source"},
             {"name": "Perera, Liam", "affiliation": "Diamond Light Source"},

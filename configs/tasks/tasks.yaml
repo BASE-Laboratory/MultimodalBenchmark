@@ -40,10 +40,15 @@ tasks:
     secondary_reference_track: "cleaned_dering_v1"
     input_modality: "Lower-resolution I13-2 float32 rung at true magnification ratios (1.604x, 2.026x, 2.493x, 5.051x; exploratory 8.101x)"
     target_modality: "Higher-resolution I13-2 float32 rung resampled via 32-bit-refitted 7-DOF transform"
-    baselines: ["Tricubic", "SRResNet-2.5D", "SwinIR-2.5D (L1)", "OpenLSR-X (SwinIR + Conservation/Topology)"]
+    baselines: ["Tricubic", "Lanczos-3", "TV-Deconvolution", "ResNet3D-SR-Lite (4 regimes x 3 seeds)"]
+    optional_extension_baselines: ["SRResNet-2.5D", "SwinIR-2.5D (L1)", "OpenLSR-X (SwinIR + Conservation/Topology)"]
+    attainable_ceilings: ["adjacent-slice reference-vs-reference", "zero-shift 2.026x synthetic oracle"]
     threshold_rule: >
-      One fixed Otsu threshold calibrated on the reference volume is applied identically to affine-aligned
-      prediction and reference volumes before OpenImpala PDE scoring, with +/-5% dynamic-range sensitivity reported.
+      Predictions are moment-matched (mean/std) to the reference inside the evaluation block, then one
+      modal-separation threshold calibrated on the reference is applied identically to prediction and reference
+      before OpenImpala PDE scoring. Sensitivity is reported at +/-5% of the pore/solid modal separation.
+    noise_floor: ["threshold_span", "block_to_block_std_N8", "adjacent_slice_ref_vs_ref", "rev_convergence_32_to_96"]
+
     tracks:
       1p604x:
         role: "core"
@@ -100,20 +105,18 @@ tasks:
     primary_reference_track: "raw_float32"
     secondary_reference_track: "cleaned_dering_v1"
     split_protocol: "leave_one_slice_out_4fold_cv"
-    statistical_footprint_note: "4 paired slices of 40x40 (~2,200 in-pellet pixels total); favors zero-shot / self-supervised forward-PSF fusion (X-FUSE, Guided Filter) over large supervised models."
+    statistical_footprint_note: "4 paired slices of 40x40 (~2,200 in-pellet pixels total); favours compact or forward-PSF fusion models (X-FUSE-Lite, Guided Filter) over large supervised models."
     input_modalities: ["50 um DIAD XRD-CT Na/Zn maps (+47.5 deg corrected)", "Co-registered 0.54 um DIAD float32 XCT"]
     target_modality: "25 um DIAD XRD-CT reference maps at z = 9, 14, 17, 18 (43324, 43322, 43323, 43325)"
-    baselines: ["Bicubic", "Guided Filter", "X-FUSE (2D JBU-Gating)", "X-FUSE (2D Cross-Attn)", "X-FUSE (3D LOSO Triplane)"]
+    baselines: ["Nearest", "Bilinear", "Bicubic", "Guided Filter", "CrossModal-CNN (unmasked)", "X-FUSE-Lite (wall/pore gated)"]
+    optional_extension_baselines: ["X-FUSE (2D JBU-Gating)", "X-FUSE (2D Cross-Attn)", "X-FUSE (3D LOSO Triplane)"]
     evaluation_cutoff_cyc_per_px: 0.43
     resolution_ratio_summary:
-      mean_25um_raw_half_frc0p5_um: 64.3
-      mean_25um_full_sb_frc0p5_um: 58.5
-      mean_25um_half_bit_um: 57.9
-      mean_50um_raw_half_frc0p5_um: 120.1
-      mean_50um_full_sb_frc0p5_um: 103.6
-      mean_50um_half_bit_um: 111.5
-      true_resolution_ratio_sb0p5: 1.79
-      true_resolution_ratio_half_bit: 1.93
+      note: "Values at the pixel Nyquist limit are upper bounds (curve never crossed threshold)."
+      structured_25um_full_sb_frc0p5_um: "61.3 +/- 3.6 (n=3: 43322, 43323, 43325)"
+      featureless_43324_25um_full_sb_frc0p5_um: "<=50.0 (Nyquist-limited, ~99% Zn)"
+      input_50um_full_sb_frc0p5_um: "<=100.0 for 43345, 43395, 43398; 114.6 for 43399"
+      per_pair_gain_sb0p5: "43322 <=1.70x, 43323 <=1.51x, 43325 1.96x (upper bounds where the 50 um value is Nyquist-capped); undefined on 43324"
     paired_slices:
       43324: {scan_50um: 43345, z_index: 9, zn_fraction: 0.991, margin_dr: 0.0052, status: "CORROBORATED_BY_DIAD_XCT_DZ_7P33UM"}
       43322: {scan_50um: 43395, z_index: 14, zn_fraction: 0.624, margin_dr: 0.0180, status: "CLEAR_MARGIN"}
@@ -131,9 +134,11 @@ tasks:
     secondary_reference_track: "cleaned_dering_v1"
     input_modalities: ["Unaligned I13-2 1.625 um float32 XCT (169067)", "Unaligned DIAD 0.54 um float32 XCT (k11-43334)"]
     target_modality: "Fiducial-verified 7-DOF similarity audit in configs/stage0c_cross_beamline_regions.yaml (117.12 um pellet-vs-fiducial settling documented)"
-    baselines: ["Nominal Header", "3-DOF Rigid", "7-DOF NMI", "3D Diffeomorphic Demons", "VoxelMorph"]
+    baselines: ["Nominal Header", "3-DOF Rigid", "7-DOF Similarity (NMI)", "3D Diffeomorphic Demons", "VoxelMorph-Lite"]
     required_keys: ["mapped_fiducials_xyz_um"]
-    primary_metrics: ["fiducial_tre_mean_um", "fiducial_tre_p95_um", "scale_rel_err_pct", "octant_residual_drift_mean_um"]
+    primary_metrics: ["fiducial_tre_mean_um", "fiducial_tre_p95_um", "scale_rel_err_pct", "octant_residual_drift_mean_um", "pellet_tre_um"]
+    physical_metrics_reference: "Same-modality Stage 0C pellet-aligned I13-2 volume (removes the 1.62 vs 0.54 um resolution confound); cross-beamline floor reported separately"
+    physical_metrics: ["pore_iou", "d_eff_rel_err", "tortuosity_rel_err", "ssa_rel_err"]
 
   t4:
     name: "T4: Sparse-View XRD-CT Reconstruction (Optional Extension)"
@@ -143,6 +148,6 @@ tasks:
     secondary_reference_track: "cleaned_dering_v1"
     input_modality: "Angularly subsampled 25 um XRD-CT sinograms (e.g. 20 or 40 projections out of 79 unique angles)"
     target_modality: "Full 40 x 79 continuum-subtracted 25 um XRD-CT reconstruction"
-    baselines: ["FBP", "SIRT", "U-Net Post-Processing"]
+    baselines: ["FBP", "SIRT", "ResUNet2D-Lite post-processing (LOSO x 3 seeds)"]
     required_keys: ["recon"]
     primary_metrics: ["reduced_chi2", "rmse", "frc_0p5_cyc_per_px", "frc_full_sb_0p5_cyc_per_px"]

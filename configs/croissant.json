@@ -42,7 +42,7 @@
   "version": "2.0.1",
   "creator": [
     {"@type": "sc:Person", "name": "James Le Houx", "affiliation": {"@type": "sc:Organization", "name": "University of Greenwich & The Faraday Institution"}},
-    {"@type": "sc:Person", "name": "Calum Green", "affiliation": {"@type": "sc:Organization", "name": "Imperial College London (work conducted)"}},
+    {"@type": "sc:Person", "name": "Calum Green", "affiliation": {"@type": "sc:Organization", "name": "Imperial College London"}},
     {"@type": "sc:Person", "name": "Sharif Ahmed", "affiliation": {"@type": "sc:Organization", "name": "Diamond Light Source"}},
     {"@type": "sc:Person", "name": "Shashidhara Marathe", "affiliation": {"@type": "sc:Organization", "name": "Diamond Light Source"}},
     {"@type": "sc:Person", "name": "Liam Perera", "affiliation": {"@type": "sc:Organization", "name": "Diamond Light Source"}},

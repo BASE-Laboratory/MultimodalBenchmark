@@ -24,6 +24,41 @@ def calibrate_frozen_pore_threshold(
     return float(threshold_otsu(vals))
 
 
+def moment_match_normalize(
+    vol_zyx: np.ndarray,
+    hr_ref_zyx: np.ndarray,
+    mask: Optional[np.ndarray] = None,
+) -> np.ndarray:
+    """Match robust [P2, P98] mean and standard deviation to `hr_ref_zyx` before frozen thresholding.
+
+    Unlike ordinary least-squares (`affine_cupping_normalize`), which scales prediction amplitude by
+    Pearson `r` (`~0.41` under unretrieved synchrotron Fresnel fringes) and artificially collapses dynamic
+    range toward the mean, winsorised moment matching is invariant to positive affine rescaling
+    `x -> a*x + b` (`a > 0`) without shrinking smooth predictions when `r < 1`.
+    """
+    src = np.asarray(vol_zyx, dtype=np.float32)
+    ref = np.asarray(hr_ref_zyx, dtype=np.float32)
+    if mask is not None and np.any(mask > 0):
+        m = mask > 0
+        s_vals = src[m]
+        r_vals = ref[m]
+    else:
+        s_vals = src.ravel()
+        r_vals = ref.ravel()
+    if s_vals.size == 0 or r_vals.size == 0:
+        return src.copy()
+
+    s_lo, s_hi = np.percentile(s_vals, [2.0, 98.0])
+    r_lo, r_hi = np.percentile(r_vals, [2.0, 98.0])
+    s_clip = np.clip(s_vals, s_lo, s_hi)
+    r_clip = np.clip(r_vals, r_lo, r_hi)
+    mu_s, sd_s = float(np.mean(s_clip)), float(np.std(s_clip))
+    mu_r, sd_r = float(np.mean(r_clip)), float(np.std(r_clip))
+    if sd_s < 1e-12 or sd_r < 1e-12:
+        return (src - mu_s + mu_r).astype(np.float32)
+    return ((src - mu_s) * (sd_r / sd_s) + mu_r).astype(np.float32)
+
+
 def binarize_pore_phase_frozen(
     vol_zyx: np.ndarray,
     hr_ref_zyx: np.ndarray,
@@ -33,7 +68,7 @@ def binarize_pore_phase_frozen(
 ) -> np.ndarray:
     """Segment pore space (=1) vs solid (=0) using the frozen HR-calibrated threshold."""
     thresh = frozen_threshold if frozen_threshold is not None else calibrate_frozen_pore_threshold(hr_ref_zyx, mask=mask)
-    aligned = affine_cupping_normalize(vol_zyx, hr_ref_zyx, mask=mask)
+    aligned = moment_match_normalize(vol_zyx, hr_ref_zyx, mask=mask)
     pore_mask = (aligned < thresh) if pores_are_dark else (aligned > thresh)
     return pore_mask.astype(np.uint8)
 
@@ -115,7 +150,7 @@ def compute_transport_discrepancy(
     if inputs_are_grayscale:
         tau_frozen = calibrate_frozen_pore_threshold(ref_vol_or_binary, mask=mask)
         ref_arr = np.asarray(ref_vol_or_binary, dtype=np.float32)
-        pred_aligned = affine_cupping_normalize(pred_vol_or_binary, ref_arr, mask=mask)
+        pred_aligned = moment_match_normalize(pred_vol_or_binary, ref_arr, mask=mask)
         ref_bin = (ref_arr < tau_frozen).astype(np.uint8)
         pred_bin = (pred_aligned < tau_frozen).astype(np.uint8)
     else:
@@ -128,18 +163,23 @@ def compute_transport_discrepancy(
     def _eval_pair(p_b: np.ndarray, r_b: np.ndarray) -> Dict[str, float]:
         r_key = (r_b.shape, round(vox_m, 12), hashlib.blake2b(r_b.tobytes(), digest_size=8).hexdigest())
         if r_key not in _REF_TRANSPORT_CACHE:
-            if len(_REF_TRANSPORT_CACHE) >= 12:
+            if len(_REF_TRANSPORT_CACHE) >= 64:
                 _REF_TRANSPORT_CACHE.clear()
             _REF_TRANSPORT_CACHE[r_key] = compute_openimpala_transport_metrics(r_b, voxel_size_m=vox_m, pore_phase_id=1)
         mr = _REF_TRANSPORT_CACHE[r_key]
-        mp = compute_openimpala_transport_metrics(p_b, voxel_size_m=vox_m, pore_phase_id=1)
+        p_key = (p_b.shape, round(vox_m, 12), hashlib.blake2b(p_b.tobytes(), digest_size=8).hexdigest())
+        mp = _REF_TRANSPORT_CACHE[p_key] if p_key in _REF_TRANSPORT_CACHE else compute_openimpala_transport_metrics(p_b, voxel_size_m=vox_m, pore_phase_id=1)
         r_deff = abs(mp["d_eff_mean"] - mr["d_eff_mean"]) / max(abs(mr["d_eff_mean"]), 1e-8)
         if np.isfinite(mp["tortuosity_mean"]) and np.isfinite(mr["tortuosity_mean"]):
             r_tau = abs(mp["tortuosity_mean"] - mr["tortuosity_mean"]) / max(abs(mr["tortuosity_mean"]), 1e-8)
         else:
             r_tau = 0.0 if (mp["percolates_any_axis"] == mr["percolates_any_axis"]) else 1.0
         r_ssa = abs(mp["ssa_inv_m"] - mr["ssa_inv_m"]) / max(abs(mr["ssa_inv_m"]), 1e-8)
+        inter = float(np.count_nonzero((p_b > 0) & (r_b > 0)))
+        union = float(np.count_nonzero((p_b > 0) | (r_b > 0)))
+        pore_iou = inter / max(union, 1.0)
         return {
+            "pore_iou": float(pore_iou),
             "porosity_pred": mp["porosity"],
             "porosity_ref": mr["porosity"],
             "porosity_abs_err": abs(mp["porosity"] - mr["porosity"]),
@@ -160,8 +200,15 @@ def compute_transport_discrepancy(
     out = _eval_pair(pred_bin, ref_bin)
 
     if inputs_are_grayscale and report_threshold_sensitivity and len(sensitivity_rel_shifts) > 0:
-        lo, hi = np.percentile(ref_arr, [5.0, 95.0])
-        dyn = max(float(hi - lo), 1e-6)
+        r_valid = ref_arr[mask > 0] if (mask is not None and np.any(mask > 0)) else ref_arr.ravel()
+        pore_vals = r_valid[r_valid < tau_frozen]
+        solid_vals = r_valid[r_valid >= tau_frozen]
+        if pore_vals.size > 0 and solid_vals.size > 0:
+            modal_sep = abs(float(np.mean(solid_vals)) - float(np.mean(pore_vals)))
+        else:
+            lo, hi = np.percentile(r_valid, [15.0, 85.0])
+            modal_sep = float(hi - lo)
+        dyn = max(modal_sep, 1e-6)
         deff_errs = [out["d_eff_rel_err"]]
         eps_errs = [out["porosity_abs_err"]]
         for rel_s in sensitivity_rel_shifts:

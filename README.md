@@ -52,14 +52,14 @@ MultimodalBenchmark/
 
 - **Primary Reference Track (`raw_float32`, Default):** Registered, **uncleaned** `32-bit float` **real-paired** sub-volumes (two scans of the same sample region at different voxel sizes or modalities, registered, with no **synthetic degradation**) resampled via the 7-DOF transforms in [`configs/i13_benchmark_transforms.json`](configs/i13_benchmark_transforms.json) (verified directly against the `32-bit float` Savu volumes within `0.06%–0.33%` across adjacent rungs).
 - **Cleaned Track (`cleaned_dering_v1`, Secondary Documented Track):** Same sub-volumes after frozen conservative polar de-ringing (`98.7–99.2%` phantom edge retention; $|r(\Delta_1, \text{Zn})| \le 0.026$), ruby `z`-masking, and `XRD-CT` `360°`/COR fixes, published with exact difference maps (polynomial cupping and axial $z$-detrending excluded to preserve real $\text{Zn}/\text{Na}$ chemistry).
-- **Headline Experiment (`T1`):** Compares `OpenLSR-X v0.2.2` backbones (`SRResNet/SRGAN`, `SwinIR`, and `OpenLSR-X` with conservation/topology/FFL losses) trained across four regimes (`synthetic_clean` **synthetic degradation**, `synthetic_noisy` **semi-synthetic**, **`synthetic_jittered`** **semi-synthetic** `~2.5` HR-voxel 3D registration-jitter control, and `real_paired` **real-paired**) on the primary `2.026×` **real-paired** test slab (36 GPU runs; `8.101×` retained as exploratory due to `r = 0.07` direct overlap), scored with image metrics, **physical metrics** (porosity, tortuosity factor, and effective diffusivity computed with `OpenImpala`), and optional `--with-mechanics` 3D homogenised stiffness (`Willot 2015` rotated-FFT PCG / `SMS`).
+- **Headline Experiment (`T1`):** A compact `ResNet3D-SR-Lite` is trained in four regimes (`synthetic_clean` **synthetic degradation**, `synthetic_noisy` **semi-synthetic**, **`synthetic_jittered`** **semi-synthetic** `~2.5` HR-voxel 3D registration-jitter control, and `real_paired` **real-paired**) with three seeds each, and scored on `N = 8` disjoint **real-paired** `2.026×` test blocks (`8.101×` retained as exploratory due to `r = 0.07` direct overlap). Scores are image metrics plus **physical metrics** (porosity, tortuosity factor, effective diffusivity and SSA computed with `OpenImpala`), each reported against a noise floor (threshold span, block-to-block spread, adjacent-slice reference-vs-reference) and two attainable ceilings. Full-size `OpenLSR-X` backbones and `--with-mechanics` stiffness (`Willot 2015` rotated-FFT PCG / `SMS`) are optional extensions.
 
 | Task | Pairing & Input | Reference (`raw_float32` Primary) | Baselines | Image & Physical Metrics |
 |---|---|---|---|---|
-| **T1: XCT Super-Resolution** | **Real-paired** lower-res `I13-2` `float32` scan on the resolution ladder (`1.604×, 2.026×, 2.493×, 5.051×`; `8.101×` exploratory) | Higher-res `I13-2` scan resampled via 7-DOF transform (LR-voxel-buffered slabs above ruby shadow) | `Tricubic`, `Lanczos`, `TV-Deconv`, `SRResNet`, `SwinIR`, `OpenLSR-X` (`openlsrx fit`) | PSNR (`full`, `fringe_masked`, `bandlimited`), SSIM, 3D FSC; **physical metrics** (`OpenImpala` porosity, tortuosity factor $\tau$, $D_{\text{eff}}/D_0$, SSA + `±5%` threshold sensitivity) |
-| **T2: XRD-CT Phase Map Fusion** | **Real-paired** `50 µm` `XRD-CT` `phase maps` (`103.6 µm` SB-FRC) + co-registered `0.54 µm` `DIAD` XCT | `25 µm` `XRD-CT` `phase maps` at `z = 9, 14, 17, 18` (`4 × 40 × 40`, `~2,200` in-pellet px; 4-fold LOSO CV) | `Nearest`, `Bilinear`, `Bicubic`, `Guided Filter`, `X-FUSE` (`xfuse fuse` / `fuse-3d`) | Band-limited (`k ≤ 0.43 cyc/px`) RMSE & smoothed $\chi^2_\nu$; reaction-front position (`µm`), in-pellet Na/Zn corr & pore-mask chemical leakage |
-| **T3: Cross-Beamline Registration** | **Real-paired** unaligned `I13-2` (`1.625 µm` voxel size) & `DIAD` (`0.54 µm` voxel size) `float32` XCT | Stage 0C 7-DOF audit ([`configs/stage0c_cross_beamline_regions.yaml`](configs/stage0c_cross_beamline_regions.yaml); `117.12 µm` pellet-vs-fiducial settling) | `Nominal Header`, `3-DOF Rigid`, `7-DOF NMI`, `3D Demons`, `VoxelMorph` | Disjoint fiducial TRE (`µm`), scale error (`%`), `2×2×2` octant drift (`µm`); **physical metrics** (`OpenImpala` porosity, $\tau$, $D_{\text{eff}}/D_0$ on registered crop) |
-| **T4: Sparse-View Reconstruction** *(Optional)* | **Semi-synthetic** subsampled `25 µm` `XRD-CT` sinograms (`10, 20, 40` views of `79`) | Full `40 × 79` continuum-subtracted `25 µm` `phase map` reconstruction | `FBP`, `Non-Neg SIRT`, `U-Net Post-Processing` | Smoothed odd/even $\chi^2_\nu$, RMSE, 2D `FRC(0.5)` / `SB-FRC(0.5)` |
+| **T1: XCT Super-Resolution** | **Real-paired** lower-res `I13-2` `float32` scan on the resolution ladder (`1.604×, 2.026×, 2.493×, 5.051×`; `8.101×` exploratory) | Higher-res `I13-2` scan resampled via 7-DOF transform (LR-voxel-buffered slabs above ruby shadow) | `Tricubic`, `Lanczos`, `TV-Deconv`, `ResNet3D-SR-Lite` (4 regimes × 3 seeds); optional `OpenLSR-X` | PSNR, SSIM, 3D FSC (`0.5` and AUC); **physical metrics** (`OpenImpala` porosity, tortuosity factor $\tau$, $D_{\text{eff}}/D_0$, SSA + `±5%` modal-separation threshold sensitivity) |
+| **T2: XRD-CT Phase Map Fusion** | **Real-paired** `50 µm` `XRD-CT` `phase maps` (SB-FRC `≤100 µm`, Nyquist-limited) + co-registered `0.54 µm` `DIAD` XCT | `25 µm` `XRD-CT` `phase maps` at `z = 9, 14, 17, 18` (`4 × 40 × 40`, `~2,200` in-pellet px; 4-fold LOSO CV) | `Nearest`, `Bilinear`, `Bicubic`, `Guided Filter`, unmasked cross-modal CNN, `X-FUSE-Lite`; optional full `X-FUSE` | Band-limited (`k ≤ 0.43 cyc/px`) RMSE & smoothed $\chi^2_\nu$; reaction-front position (`µm`), in-pellet Na/Zn corr & pore-mask chemical leakage |
+| **T3: Cross-Beamline Registration** | **Real-paired** unaligned `I13-2` (`1.625 µm` voxel size) & `DIAD` (`0.54 µm` voxel size) `float32` XCT | Stage 0C 7-DOF audit ([`configs/stage0c_cross_beamline_regions.yaml`](configs/stage0c_cross_beamline_regions.yaml); `117.12 µm` pellet-vs-fiducial settling) | `Nominal Header`, `3-DOF Rigid`, `7-DOF Similarity`, `3D Demons`, `VoxelMorph-Lite` | Fiducial & pellet TRE (`µm`), scale error (`%`), `2×2×2` octant drift (`µm`); pore IoU and **physical metrics** (`OpenImpala` $\tau$, $D_{\text{eff}}/D_0$, SSA) against a same-modality `I13-2` reference |
+| **T4: Sparse-View Reconstruction** *(Optional)* | **Semi-synthetic** subsampled `25 µm` `XRD-CT` sinograms (`10, 20, 40` views of `79`) | Full `40 × 79` continuum-subtracted `25 µm` `phase map` reconstruction | `FBP`, `Non-Neg SIRT`, `ResUNet2D-Lite` post-processing | Smoothed odd/even $\chi^2_\nu$, RMSE, 2D `FRC(0.5)` / `SB-FRC(0.5)`
 
 ---
 
@@ -130,6 +130,24 @@ python -m splits.generate_splits --out splits/benchmark_splits_v1.json
 
 # Evaluate any baseline or model submission (.ome.zarr, .tiff, .npz, or .h5) into JSON + Markdown rows
 python evaluate.py --task t2 --prediction outputs/xfuse_pred_43322.ome.zarr --reference data/benchmarks/zn13x_t2_diad/ref_25um_43322.ome.zarr --markdown
+```
+
+### 4. Reproduce the Executed Baselines (CPU only, `pip install -e ".[transport,ml]"`)
+
+Every number in the paper comes from the runners below. Each writes a checkpoint per block or seed, so an interrupted job resumes with `--resume`.
+
+```bash
+# T1: ceilings, OpenImpala noise floors, cleanup sensitivity, classical upsamplers, ResNet3D-SR-Lite (4 regimes x 3 seeds)
+OPENIMPALA_BACKEND=pure python -m baselines.run_t1_neural_and_noisefloor --stage audit
+OPENIMPALA_BACKEND=pure python -m baselines.run_t1_neural_and_noisefloor --stage neural --steps 90 --resume
+
+# T2 and optional T4: classical and compact neural baselines, 4-fold LOSO x 3 seeds
+python -m baselines.run_xrdct_classical_suite
+python -m baselines.run_xrdct_neural_suite
+
+# T3: nominal, rigid, similarity, Demons, VoxelMorph-Lite (3 seeds), streamed from Zenodo, then aggregated into the paper JSON
+OPENIMPALA_BACKEND=pure python scripts/run_stage0_and_t3_zenodo.py --step 4
+PYTHONPATH=. python scripts/aggregate_t3_summary.py
 ```
 
 ---
