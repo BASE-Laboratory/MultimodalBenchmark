@@ -327,8 +327,8 @@ def generate_fig4_t2_multimodal_comparison(
 
     diff_panels = [
         (diffs[0], "g) Bicubic − Ref."),
-        (diffs[1], "h) Unmasked GF − Ref.\n(capillary-wall ring)"),
-        (diffs[2], "i) Wall-Masked GF − Ref.\n(wall ring removed)"),
+        (diffs[1], "h) Unmasked GF − Ref."),
+        (diffs[2], "i) Wall-Masked GF − Ref."),
         (diffs[3], "j) X-FUSE-Lite − Ref."),
     ]
     im_diff = None
