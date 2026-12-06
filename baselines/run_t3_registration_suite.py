@@ -477,12 +477,16 @@ def run_t3_registration_baselines(
     def _try_load_cached(method_id: str, run_tag: str) -> Optional[Dict[str, Any]]:
         if not resume:
             return None
-        sj = dest / f"t3_{method_id}_{run_tag}" / "zn13x_bench_t3_score.json"
-        if sj.is_file():
-            d = json.loads(sj.read_text(encoding="utf-8"))
-            if "pore_iou" in d.get("metrics", {}):
-                score_records.append(d)
-                return d
+        candidates = [dest / f"t3_{method_id}_{run_tag}" / "zn13x_bench_t3_score.json"]
+        if method_id == "6dof_rigid_nmi":
+            candidates.append(dest / f"t3_3dof_rigid_nmi_{run_tag}" / "zn13x_bench_t3_score.json")
+        for sj in candidates:
+            if sj.is_file():
+                d = json.loads(sj.read_text(encoding="utf-8"))
+                if "pore_iou" in d.get("metrics", {}):
+                    d["method"] = method_id
+                    score_records.append(d)
+                    return d
         return None
 
     def _score_and_save(
@@ -546,10 +550,10 @@ def run_t3_registration_baselines(
             run_tag="single",
         )
 
-    # 2 & 3. 3-DOF Rigid and 7-DOF NMI across multi-start perturbation seeds (pellet-only mask)
+    # 2 & 3. 6-DOF Rigid (Euler3DTransform) and 7-DOF Similarity NMI across multi-start perturbation seeds (pellet-only mask)
     per_seed_7dof: List[Tuple[int, SimilarityTransform3D, np.ndarray]] = []
 
-    for method_id, allow_scale in (("3dof_rigid_nmi", False), ("7dof_similarity_nmi", True)):
+    for method_id, allow_scale in (("6dof_rigid_nmi", False), ("7dof_similarity_nmi", True)):
         for seed in seeds:
             rtag = f"seed{int(seed)}"
             cached_3d = _try_load_cached(method_id, rtag) if not allow_scale else None

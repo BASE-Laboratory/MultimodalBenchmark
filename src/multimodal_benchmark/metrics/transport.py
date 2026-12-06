@@ -142,19 +142,41 @@ def compute_transport_discrepancy(
     mask: Optional[np.ndarray] = None,
     report_threshold_sensitivity: bool = False,
     sensitivity_rel_shifts: tuple[float, ...] = (-0.05, 0.05),
+    threshold_mode: str = "fixed",
 ) -> Dict[str, float]:
-    """Compare OpenImpala transport properties under one fixed threshold rule applied identically to pred and ref."""
+    """Compare OpenImpala transport properties under 'fixed', 'porosity_matched', or 'per_volume_otsu' thresholding."""
     import hashlib
 
     vox_m = float(voxel_size_um) * 1e-6
     if inputs_are_grayscale:
         tau_frozen = calibrate_frozen_pore_threshold(ref_vol_or_binary, mask=mask)
         ref_arr = np.asarray(ref_vol_or_binary, dtype=np.float32)
-        pred_aligned = moment_match_normalize(pred_vol_or_binary, ref_arr, mask=mask)
+        pred_raw = np.asarray(pred_vol_or_binary, dtype=np.float32)
+        pred_aligned = moment_match_normalize(pred_raw, ref_arr, mask=mask)
         ref_bin = (ref_arr < tau_frozen).astype(np.uint8)
-        pred_bin = (pred_aligned < tau_frozen).astype(np.uint8)
+        if mask is not None and np.any(mask > 0):
+            m_bool = mask > 0
+            eps_target = float(np.mean(ref_bin[m_bool]))
+            p_vals = pred_aligned[m_bool]
+        else:
+            eps_target = float(np.mean(ref_bin))
+            p_vals = pred_aligned.ravel()
+
+        if threshold_mode in ("fixed", "fixed_modal_sep"):
+            tau_pred = float(tau_frozen)
+            pred_bin = (pred_aligned < tau_pred).astype(np.uint8)
+        elif threshold_mode == "porosity_matched":
+            q = float(np.clip(eps_target, 0.0, 1.0))
+            tau_pred = float(np.quantile(p_vals, q)) if p_vals.size > 0 else float(tau_frozen)
+            pred_bin = (pred_aligned < tau_pred).astype(np.uint8)
+        elif threshold_mode == "per_volume_otsu":
+            tau_pred = float(threshold_otsu(p_vals)) if p_vals.size > 1 else float(tau_frozen)
+            pred_bin = (pred_aligned < tau_pred).astype(np.uint8)
+        else:
+            raise ValueError(f"Unsupported threshold_mode={threshold_mode!r}; expected 'fixed', 'porosity_matched', or 'per_volume_otsu'.")
     else:
         tau_frozen = 0.5
+        tau_pred = 0.5
         ref_arr = np.asarray(ref_vol_or_binary, dtype=np.float32)
         pred_aligned = np.asarray(pred_vol_or_binary, dtype=np.float32)
         ref_bin = (ref_arr > 0).astype(np.uint8)
@@ -169,12 +191,17 @@ def compute_transport_discrepancy(
         mr = _REF_TRANSPORT_CACHE[r_key]
         p_key = (p_b.shape, round(vox_m, 12), hashlib.blake2b(p_b.tobytes(), digest_size=8).hexdigest())
         mp = _REF_TRANSPORT_CACHE[p_key] if p_key in _REF_TRANSPORT_CACHE else compute_openimpala_transport_metrics(p_b, voxel_size_m=vox_m, pore_phase_id=1)
-        r_deff = abs(mp["d_eff_mean"] - mr["d_eff_mean"]) / max(abs(mr["d_eff_mean"]), 1e-8)
+        s_eps = float(mp["porosity"] - mr["porosity"])
+        s_deff = float((mp["d_eff_mean"] - mr["d_eff_mean"]) / max(abs(mr["d_eff_mean"]), 1e-8))
+        r_deff = abs(s_deff)
         if np.isfinite(mp["tortuosity_mean"]) and np.isfinite(mr["tortuosity_mean"]):
-            r_tau = abs(mp["tortuosity_mean"] - mr["tortuosity_mean"]) / max(abs(mr["tortuosity_mean"]), 1e-8)
+            s_tau = float((mp["tortuosity_mean"] - mr["tortuosity_mean"]) / max(abs(mr["tortuosity_mean"]), 1e-8))
+            r_tau = abs(s_tau)
         else:
             r_tau = 0.0 if (mp["percolates_any_axis"] == mr["percolates_any_axis"]) else 1.0
-        r_ssa = abs(mp["ssa_inv_m"] - mr["ssa_inv_m"]) / max(abs(mr["ssa_inv_m"]), 1e-8)
+            s_tau = float("inf") if not mp["percolates_all_axes"] else float(r_tau)
+        s_ssa = float((mp["ssa_inv_m"] - mr["ssa_inv_m"]) / max(abs(mr["ssa_inv_m"]), 1e-8))
+        r_ssa = abs(s_ssa)
         inter = float(np.count_nonzero((p_b > 0) & (r_b > 0)))
         union = float(np.count_nonzero((p_b > 0) | (r_b > 0)))
         pore_iou = inter / max(union, 1.0)
@@ -182,19 +209,25 @@ def compute_transport_discrepancy(
             "pore_iou": float(pore_iou),
             "porosity_pred": mp["porosity"],
             "porosity_ref": mr["porosity"],
-            "porosity_abs_err": abs(mp["porosity"] - mr["porosity"]),
+            "porosity_abs_err": abs(s_eps),
+            "porosity_signed_err": s_eps,
             "d_eff_mean_pred": mp["d_eff_mean"],
             "d_eff_mean_ref": mr["d_eff_mean"],
             "d_eff_rel_err": float(r_deff),
+            "d_eff_signed_rel_err": s_deff,
             "tortuosity_mean_pred": mp["tortuosity_mean"],
             "tortuosity_mean_ref": mr["tortuosity_mean"],
             "tortuosity_rel_err": float(r_tau),
+            "tortuosity_signed_rel_err": s_tau,
             "ssa_inv_m_pred": mp["ssa_inv_m"],
             "ssa_inv_m_ref": mr["ssa_inv_m"],
             "ssa_rel_err": float(r_ssa),
+            "ssa_signed_rel_err": s_ssa,
             "percolates_all_axes_pred": mp["percolates_all_axes"],
+            "percolates_any_axis_pred": mp["percolates_any_axis"],
             "percolates_all_axes_ref": mr["percolates_all_axes"],
             "frozen_threshold_value": float(tau_frozen),
+            "pred_threshold_value": float(tau_pred),
         }
 
     out = _eval_pair(pred_bin, ref_bin)

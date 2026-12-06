@@ -111,6 +111,8 @@ def evaluate_bundles(
     with_mechanics: bool = False,
     report_threshold_sensitivity: bool = True,
     bootstrap_samples: int = 200,
+    threshold_mode: str = "fixed",
+    t2_cutoff_cyc_per_px: float = 0.43,
 ) -> Dict[str, Any]:
     """Validate and score a candidate prediction bundle against a reference bundle for T1, T2, T3, or T4."""
     spec = validate_submission_arrays(task_id, pred_bundle, ref_bundle)
@@ -138,6 +140,7 @@ def evaluate_bundles(
                     voxel_size_um=vox,
                     mask=mask,
                     report_threshold_sensitivity=report_threshold_sensitivity,
+                    threshold_mode=threshold_mode,
                 )
             )
         if with_mechanics and ref.ndim == 3:
@@ -170,6 +173,7 @@ def evaluate_bundles(
                 hr_pred_na=pred_bundle.get("hr_na"),
                 hr_pore_mask=ref_bundle.get("hr_pore_mask"),
                 hr_solid_mask=ref_bundle.get("hr_solid_mask"),
+                cutoff_cyc_per_px=float(t2_cutoff_cyc_per_px),
             )
         )
         if bootstrap_samples > 0 and ref_bundle["zn"].ndim == 3 and ref_bundle["zn"].shape[0] >= 2:
@@ -179,6 +183,7 @@ def evaluate_bundles(
                     pred_bundle["na"][i],
                     ref_bundle["zn"][i],
                     ref_bundle["na"][i],
+                    cutoff_cyc_per_px=float(t2_cutoff_cyc_per_px),
                 )["mean_bandlimited_rmse"]
                 for i in range(ref_bundle["zn"].shape[0])
             ]

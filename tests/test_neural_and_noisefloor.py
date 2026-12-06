@@ -69,3 +69,29 @@ def test_neural_baseline_clis_help(mod_name: str) -> None:
     with pytest.raises(SystemExit) as exc:
         mod.main(["--help"])
     assert exc.value.code == 0
+
+
+def test_porosity_matched_and_signed_transport_metrics() -> None:
+    """`compute_transport_discrepancy` supports `fixed`, `porosity_matched`, and `per_volume_otsu` with signed errors."""
+    from multimodal_benchmark.metrics.transport import compute_transport_discrepancy
+
+    rng = np.random.default_rng(137)
+    zz, yy, xx = np.mgrid[0:16, 0:16, 0:16].astype(np.float32)
+    # Percolating periodic pore channels (low grayscale = pore, high grayscale = solid)
+    base_field = (np.sin(zz * 0.45) + np.sin(yy * 0.45) + np.sin(xx * 0.45)).astype(np.float32)
+    ref_gray = base_field + rng.normal(0.0, 0.05, size=base_field.shape).astype(np.float32)
+    # Shifted skewness/distribution so fixed threshold produces a non-zero porosity offset
+    pred_gray = np.tanh(1.8 * base_field - 0.55).astype(np.float32)
+
+    m_fix = compute_transport_discrepancy(pred_gray, ref_gray, inputs_are_grayscale=True, threshold_mode="fixed")
+    m_pm = compute_transport_discrepancy(pred_gray, ref_gray, inputs_are_grayscale=True, threshold_mode="porosity_matched")
+    m_ot = compute_transport_discrepancy(pred_gray, ref_gray, inputs_are_grayscale=True, threshold_mode="per_volume_otsu")
+
+    assert m_fix["porosity_abs_err"] > 0.02
+    assert np.isclose(abs(m_fix["porosity_signed_err"]), m_fix["porosity_abs_err"])
+    assert np.isclose(abs(m_fix["d_eff_signed_rel_err"]), m_fix["d_eff_rel_err"])
+    assert np.isclose(abs(m_fix["ssa_signed_rel_err"]), m_fix["ssa_rel_err"])
+    # Quantile matching sets predicted porosity within 1 voxel of reference porosity
+    assert m_pm["porosity_abs_err"] <= (2.0 / float(ref_gray.size))
+    assert "percolates_any_axis_pred" in m_ot
+
