@@ -1,0 +1,1228 @@
+{
+  "execution_status": "EXECUTED_4FOLD_LOSO_3SEEDS_REAL_ZENODO_DATA",
+  "seeds": [
+    42,
+    137,
+    2026
+  ],
+  "t2_multimodal_neural_baselines": {
+    "CrossModalCNN_Unmasked": {
+      "per_seed": {
+        "42": {
+          "43324": {
+            "fold_index": 0,
+            "seed": 42,
+            "fitted_flux_scale_alpha": 0.52006,
+            "metrics": {
+              "zn_rmse": 0.70415,
+              "zn_pearson_r": 0.97073,
+              "zn_ssim": 0.82359,
+              "zn_bandlimited_rmse": 0.70393,
+              "zn_bandlimited_pearson_r": 0.97075,
+              "zn_reduced_chi2": 87.57818,
+              "zn_bandlimited_reduced_chi2": 150.69507,
+              "na_rmse": 0.05211,
+              "na_pearson_r": 0.68513,
+              "na_ssim": 0.57676,
+              "na_bandlimited_rmse": 0.0519,
+              "na_bandlimited_pearson_r": 0.68877,
+              "na_reduced_chi2": 8.3186,
+              "na_bandlimited_reduced_chi2": 13.57953,
+              "in_pellet_na_zn_corr_pred": -0.26108,
+              "in_pellet_na_zn_corr_ref": 0.02297,
+              "in_pellet_na_zn_corr_abs_err": 0.28406,
+              "reaction_front_pos_err_um": 0.1378,
+              "mean_rmse": 0.37813,
+              "mean_pearson_r": 0.82793,
+              "mean_ssim": 0.70017,
+              "mean_bandlimited_rmse": 0.37792,
+              "mean_bandlimited_pearson_r": 0.82976,
+              "mean_reduced_chi2": 47.94839,
+              "mean_bandlimited_reduced_chi2": 82.1373,
+              "t3b_pore_leakage_rel": 0.2955,
+              "pore_leakage_rel": 0.2955,
+              "t3b_solid_stoichiometry_cv": 0.76461
+            }
+          },
+          "43322": {
+            "fold_index": 1,
+            "seed": 42,
+            "fitted_flux_scale_alpha": 0.53461,
+            "metrics": {
+              "zn_rmse": 0.47418,
+              "zn_pearson_r": 0.98137,
+              "zn_ssim": 0.78022,
+              "zn_bandlimited_rmse": 0.47367,
+              "zn_bandlimited_pearson_r": 0.98141,
+              "zn_reduced_chi2": 27.03385,
+              "zn_bandlimited_reduced_chi2": 46.46947,
+              "na_rmse": 0.49832,
+              "na_pearson_r": 0.96867,
+              "na_ssim": 0.84828,
+              "na_bandlimited_rmse": 0.49708,
+              "na_bandlimited_pearson_r": 0.96886,
+              "na_reduced_chi2": 27.82426,
+              "na_bandlimited_reduced_chi2": 48.03094,
+              "in_pellet_na_zn_corr_pred": -0.80752,
+              "in_pellet_na_zn_corr_ref": -0.77941,
+              "in_pellet_na_zn_corr_abs_err": 0.02811,
+              "reaction_front_pos_err_um": 13.85142,
+              "mean_rmse": 0.48625,
+              "mean_pearson_r": 0.97502,
+              "mean_ssim": 0.81425,
+              "mean_bandlimited_rmse": 0.48537,
+              "mean_bandlimited_pearson_r": 0.97514,
+              "mean_reduced_chi2": 27.42906,
+              "mean_bandlimited_reduced_chi2": 47.2502,
+              "t3b_pore_leakage_rel": 0.22003,
+              "pore_leakage_rel": 0.22003,
+              "t3b_solid_stoichiometry_cv": 1.04717
+            }
+          },
+          "43323": {
+            "fold_index": 2,
+            "seed": 42,
+            "fitted_flux_scale_alpha": 0.51209,
+            "metrics": {
+              "zn_rmse": 0.48545,
+              "zn_pearson_r": 0.92765,
+              "zn_ssim": 0.70001,
+              "zn_bandlimited_rmse": 0.48534,
+              "zn_bandlimited_pearson_r": 0.92775,
+              "zn_reduced_chi2": 6.38973,
+              "zn_bandlimited_reduced_chi2": 10.96952,
+              "na_rmse": 0.56698,
+              "na_pearson_r": 0.95737,
+              "na_ssim": 0.74421,
+              "na_bandlimited_rmse": 0.56676,
+              "na_bandlimited_pearson_r": 0.9574,
+              "na_reduced_chi2": 18.76503,
+              "na_bandlimited_reduced_chi2": 32.25883,
+              "in_pellet_na_zn_corr_pred": -0.34355,
+              "in_pellet_na_zn_corr_ref": -0.63139,
+              "in_pellet_na_zn_corr_abs_err": 0.28785,
+              "reaction_front_pos_err_um": 35.06125,
+              "mean_rmse": 0.52621,
+              "mean_pearson_r": 0.94251,
+              "mean_ssim": 0.72211,
+              "mean_bandlimited_rmse": 0.52605,
+              "mean_bandlimited_pearson_r": 0.94258,
+              "mean_reduced_chi2": 12.57738,
+              "mean_bandlimited_reduced_chi2": 21.61418,
+              "t3b_pore_leakage_rel": 0.17882,
+              "pore_leakage_rel": 0.17882,
+              "t3b_solid_stoichiometry_cv": 1.7796
+            }
+          },
+          "43325": {
+            "fold_index": 3,
+            "seed": 42,
+            "fitted_flux_scale_alpha": 0.51264,
+            "metrics": {
+              "zn_rmse": 0.08236,
+              "zn_pearson_r": 0.15336,
+              "zn_ssim": 0.24002,
+              "zn_bandlimited_rmse": 0.08196,
+              "zn_bandlimited_pearson_r": 0.1555,
+              "zn_reduced_chi2": 36.92756,
+              "zn_bandlimited_reduced_chi2": 62.17537,
+              "na_rmse": 0.58558,
+              "na_pearson_r": 0.96474,
+              "na_ssim": 0.79232,
+              "na_bandlimited_rmse": 0.58552,
+              "na_bandlimited_pearson_r": 0.96476,
+              "na_reduced_chi2": 8.1786,
+              "na_bandlimited_reduced_chi2": 14.06503,
+              "in_pellet_na_zn_corr_pred": 0.18048,
+              "in_pellet_na_zn_corr_ref": -0.57222,
+              "in_pellet_na_zn_corr_abs_err": 0.7527,
+              "reaction_front_pos_err_um": 18.8467,
+              "mean_rmse": 0.33397,
+              "mean_pearson_r": 0.55905,
+              "mean_ssim": 0.51617,
+              "mean_bandlimited_rmse": 0.33374,
+              "mean_bandlimited_pearson_r": 0.56013,
+              "mean_reduced_chi2": 22.55308,
+              "mean_bandlimited_reduced_chi2": 38.1202,
+              "t3b_pore_leakage_rel": 0.37234,
+              "pore_leakage_rel": 0.37234,
+              "t3b_solid_stoichiometry_cv": 2.29478
+            }
+          }
+        },
+        "137": {
+          "43324": {
+            "fold_index": 0,
+            "seed": 137,
+            "fitted_flux_scale_alpha": 0.52006,
+            "metrics": {
+              "zn_rmse": 0.67242,
+              "zn_pearson_r": 0.97314,
+              "zn_ssim": 0.82363,
+              "zn_bandlimited_rmse": 0.67217,
+              "zn_bandlimited_pearson_r": 0.97316,
+              "zn_reduced_chi2": 81.39444,
+              "zn_bandlimited_reduced_chi2": 140.05409,
+              "na_rmse": 0.06351,
+              "na_pearson_r": 0.53446,
+              "na_ssim": 0.52895,
+              "na_bandlimited_rmse": 0.06328,
+              "na_bandlimited_pearson_r": 0.55283,
+              "na_reduced_chi2": 10.86169,
+              "na_bandlimited_reduced_chi2": 17.95276,
+              "in_pellet_na_zn_corr_pred": -0.16269,
+              "in_pellet_na_zn_corr_ref": 0.02297,
+              "in_pellet_na_zn_corr_abs_err": 0.18566,
+              "reaction_front_pos_err_um": 0.39454,
+              "mean_rmse": 0.36796,
+              "mean_pearson_r": 0.7538,
+              "mean_ssim": 0.67629,
+              "mean_bandlimited_rmse": 0.36772,
+              "mean_bandlimited_pearson_r": 0.763,
+              "mean_reduced_chi2": 46.12807,
+              "mean_bandlimited_reduced_chi2": 79.00342,
+              "t3b_pore_leakage_rel": 0.29642,
+              "pore_leakage_rel": 0.29642,
+              "t3b_solid_stoichiometry_cv": 0.76829
+            }
+          },
+          "43322": {
+            "fold_index": 1,
+            "seed": 137,
+            "fitted_flux_scale_alpha": 0.53461,
+            "metrics": {
+              "zn_rmse": 0.44907,
+              "zn_pearson_r": 0.98258,
+              "zn_ssim": 0.77436,
+              "zn_bandlimited_rmse": 0.44879,
+              "zn_bandlimited_pearson_r": 0.9826,
+              "zn_reduced_chi2": 29.65825,
+              "zn_bandlimited_reduced_chi2": 50.97745,
+              "na_rmse": 0.44909,
+              "na_pearson_r": 0.97327,
+              "na_ssim": 0.85262,
+              "na_bandlimited_rmse": 0.44738,
+              "na_bandlimited_pearson_r": 0.9735,
+              "na_reduced_chi2": 25.69956,
+              "na_bandlimited_reduced_chi2": 44.46608,
+              "in_pellet_na_zn_corr_pred": -0.80079,
+              "in_pellet_na_zn_corr_ref": -0.77941,
+              "in_pellet_na_zn_corr_abs_err": 0.02138,
+              "reaction_front_pos_err_um": 15.03141,
+              "mean_rmse": 0.44908,
+              "mean_pearson_r": 0.97793,
+              "mean_ssim": 0.81349,
+              "mean_bandlimited_rmse": 0.44808,
+              "mean_bandlimited_pearson_r": 0.97805,
+              "mean_reduced_chi2": 27.67891,
+              "mean_bandlimited_reduced_chi2": 47.72176,
+              "t3b_pore_leakage_rel": 0.21789,
+              "pore_leakage_rel": 0.21789,
+              "t3b_solid_stoichiometry_cv": 1.06177
+            }
+          },
+          "43323": {
+            "fold_index": 2,
+            "seed": 137,
+            "fitted_flux_scale_alpha": 0.51209,
+            "metrics": {
+              "zn_rmse": 0.49559,
+              "zn_pearson_r": 0.87569,
+              "zn_ssim": 0.67246,
+              "zn_bandlimited_rmse": 0.49548,
+              "zn_bandlimited_pearson_r": 0.87579,
+              "zn_reduced_chi2": 7.31037,
+              "zn_bandlimited_reduced_chi2": 12.55335,
+              "na_rmse": 0.53708,
+              "na_pearson_r": 0.96102,
+              "na_ssim": 0.74898,
+              "na_bandlimited_rmse": 0.53689,
+              "na_bandlimited_pearson_r": 0.96105,
+              "na_reduced_chi2": 14.57474,
+              "na_bandlimited_reduced_chi2": 25.04568,
+              "in_pellet_na_zn_corr_pred": -0.1169,
+              "in_pellet_na_zn_corr_ref": -0.63139,
+              "in_pellet_na_zn_corr_abs_err": 0.51449,
+              "reaction_front_pos_err_um": 28.76211,
+              "mean_rmse": 0.51633,
+              "mean_pearson_r": 0.91836,
+              "mean_ssim": 0.71072,
+              "mean_bandlimited_rmse": 0.51618,
+              "mean_bandlimited_pearson_r": 0.91842,
+              "mean_reduced_chi2": 10.94256,
+              "mean_bandlimited_reduced_chi2": 18.79951,
+              "t3b_pore_leakage_rel": 0.18119,
+              "pore_leakage_rel": 0.18119,
+              "t3b_solid_stoichiometry_cv": 1.80417
+            }
+          },
+          "43325": {
+            "fold_index": 3,
+            "seed": 137,
+            "fitted_flux_scale_alpha": 0.51264,
+            "metrics": {
+              "zn_rmse": 0.08488,
+              "zn_pearson_r": 0.13486,
+              "zn_ssim": 0.23206,
+              "zn_bandlimited_rmse": 0.08454,
+              "zn_bandlimited_pearson_r": 0.13491,
+              "zn_reduced_chi2": 34.55109,
+              "zn_bandlimited_reduced_chi2": 58.26023,
+              "na_rmse": 0.56389,
+              "na_pearson_r": 0.96576,
+              "na_ssim": 0.79903,
+              "na_bandlimited_rmse": 0.56383,
+              "na_bandlimited_pearson_r": 0.96577,
+              "na_reduced_chi2": 8.08033,
+              "na_bandlimited_reduced_chi2": 13.89368,
+              "in_pellet_na_zn_corr_pred": 0.2856,
+              "in_pellet_na_zn_corr_ref": -0.57222,
+              "in_pellet_na_zn_corr_abs_err": 0.85782,
+              "reaction_front_pos_err_um": 17.8567,
+              "mean_rmse": 0.32438,
+              "mean_pearson_r": 0.55031,
+              "mean_ssim": 0.51554,
+              "mean_bandlimited_rmse": 0.32419,
+              "mean_bandlimited_pearson_r": 0.55034,
+              "mean_reduced_chi2": 21.31571,
+              "mean_bandlimited_reduced_chi2": 36.07695,
+              "t3b_pore_leakage_rel": 0.34581,
+              "pore_leakage_rel": 0.34581,
+              "t3b_solid_stoichiometry_cv": 2.25499
+            }
+          }
+        },
+        "2026": {
+          "43324": {
+            "fold_index": 0,
+            "seed": 2026,
+            "fitted_flux_scale_alpha": 0.52006,
+            "metrics": {
+              "zn_rmse": 0.65485,
+              "zn_pearson_r": 0.97482,
+              "zn_ssim": 0.84214,
+              "zn_bandlimited_rmse": 0.6546,
+              "zn_bandlimited_pearson_r": 0.97484,
+              "zn_reduced_chi2": 72.21295,
+              "zn_bandlimited_reduced_chi2": 124.24722,
+              "na_rmse": 0.05861,
+              "na_pearson_r": 0.61617,
+              "na_ssim": 0.5376,
+              "na_bandlimited_rmse": 0.05842,
+              "na_bandlimited_pearson_r": 0.62281,
+              "na_reduced_chi2": 9.63368,
+              "na_bandlimited_reduced_chi2": 16.03957,
+              "in_pellet_na_zn_corr_pred": -0.10163,
+              "in_pellet_na_zn_corr_ref": 0.02297,
+              "in_pellet_na_zn_corr_abs_err": 0.1246,
+              "reaction_front_pos_err_um": 0.35482,
+              "mean_rmse": 0.35673,
+              "mean_pearson_r": 0.7955,
+              "mean_ssim": 0.68987,
+              "mean_bandlimited_rmse": 0.35651,
+              "mean_bandlimited_pearson_r": 0.79883,
+              "mean_reduced_chi2": 40.92331,
+              "mean_bandlimited_reduced_chi2": 70.1434,
+              "t3b_pore_leakage_rel": 0.29764,
+              "pore_leakage_rel": 0.29764,
+              "t3b_solid_stoichiometry_cv": 0.7625
+            }
+          },
+          "43322": {
+            "fold_index": 1,
+            "seed": 2026,
+            "fitted_flux_scale_alpha": 0.53461,
+            "metrics": {
+              "zn_rmse": 0.43665,
+              "zn_pearson_r": 0.98326,
+              "zn_ssim": 0.78696,
+              "zn_bandlimited_rmse": 0.43639,
+              "zn_bandlimited_pearson_r": 0.98328,
+              "zn_reduced_chi2": 25.05205,
+              "zn_bandlimited_reduced_chi2": 43.0601,
+              "na_rmse": 0.43382,
+              "na_pearson_r": 0.97501,
+              "na_ssim": 0.84688,
+              "na_bandlimited_rmse": 0.4324,
+              "na_bandlimited_pearson_r": 0.97518,
+              "na_reduced_chi2": 22.98249,
+              "na_bandlimited_reduced_chi2": 39.70854,
+              "in_pellet_na_zn_corr_pred": -0.80518,
+              "in_pellet_na_zn_corr_ref": -0.77941,
+              "in_pellet_na_zn_corr_abs_err": 0.02578,
+              "reaction_front_pos_err_um": 13.64107,
+              "mean_rmse": 0.43524,
+              "mean_pearson_r": 0.97913,
+              "mean_ssim": 0.81692,
+              "mean_bandlimited_rmse": 0.4344,
+              "mean_bandlimited_pearson_r": 0.97923,
+              "mean_reduced_chi2": 24.01727,
+              "mean_bandlimited_reduced_chi2": 41.38432,
+              "t3b_pore_leakage_rel": 0.22073,
+              "pore_leakage_rel": 0.22073,
+              "t3b_solid_stoichiometry_cv": 1.05363
+            }
+          },
+          "43323": {
+            "fold_index": 2,
+            "seed": 2026,
+            "fitted_flux_scale_alpha": 0.51209,
+            "metrics": {
+              "zn_rmse": 0.49849,
+              "zn_pearson_r": 0.92291,
+              "zn_ssim": 0.68977,
+              "zn_bandlimited_rmse": 0.49838,
+              "zn_bandlimited_pearson_r": 0.92301,
+              "zn_reduced_chi2": 6.29554,
+              "zn_bandlimited_reduced_chi2": 10.80906,
+              "na_rmse": 0.52975,
+              "na_pearson_r": 0.96218,
+              "na_ssim": 0.74918,
+              "na_bandlimited_rmse": 0.52959,
+              "na_bandlimited_pearson_r": 0.96221,
+              "na_reduced_chi2": 13.86608,
+              "na_bandlimited_reduced_chi2": 23.83036,
+              "in_pellet_na_zn_corr_pred": -0.30744,
+              "in_pellet_na_zn_corr_ref": -0.63139,
+              "in_pellet_na_zn_corr_abs_err": 0.32395,
+              "reaction_front_pos_err_um": 32.34174,
+              "mean_rmse": 0.51412,
+              "mean_pearson_r": 0.94255,
+              "mean_ssim": 0.71947,
+              "mean_bandlimited_rmse": 0.51399,
+              "mean_bandlimited_pearson_r": 0.94261,
+              "mean_reduced_chi2": 10.08081,
+              "mean_bandlimited_reduced_chi2": 17.31971,
+              "t3b_pore_leakage_rel": 0.18125,
+              "pore_leakage_rel": 0.18125,
+              "t3b_solid_stoichiometry_cv": 1.80719
+            }
+          },
+          "43325": {
+            "fold_index": 3,
+            "seed": 2026,
+            "fitted_flux_scale_alpha": 0.51264,
+            "metrics": {
+              "zn_rmse": 0.05499,
+              "zn_pearson_r": 0.36139,
+              "zn_ssim": 0.2815,
+              "zn_bandlimited_rmse": 0.05441,
+              "zn_bandlimited_pearson_r": 0.36608,
+              "zn_reduced_chi2": 24.04172,
+              "zn_bandlimited_reduced_chi2": 40.0041,
+              "na_rmse": 0.48858,
+              "na_pearson_r": 0.97127,
+              "na_ssim": 0.80703,
+              "na_bandlimited_rmse": 0.4885,
+              "na_bandlimited_pearson_r": 0.97129,
+              "na_reduced_chi2": 7.70878,
+              "na_bandlimited_reduced_chi2": 13.24681,
+              "in_pellet_na_zn_corr_pred": -0.09983,
+              "in_pellet_na_zn_corr_ref": -0.57222,
+              "in_pellet_na_zn_corr_abs_err": 0.47239,
+              "reaction_front_pos_err_um": 14.74877,
+              "mean_rmse": 0.27178,
+              "mean_pearson_r": 0.66633,
+              "mean_ssim": 0.54427,
+              "mean_bandlimited_rmse": 0.27145,
+              "mean_bandlimited_pearson_r": 0.66868,
+              "mean_reduced_chi2": 15.87525,
+              "mean_bandlimited_reduced_chi2": 26.62545,
+              "t3b_pore_leakage_rel": 0.29905,
+              "pore_leakage_rel": 0.29905,
+              "t3b_solid_stoichiometry_cv": 2.20489
+            }
+          }
+        }
+      },
+      "mean_3_confirmed_slices": {
+        "mean_bandlimited_reduced_chi2": 32.768,
+        "mean_bandlimited_rmse": 0.4282,
+        "mean_rmse": 0.4286,
+        "in_pellet_na_zn_corr_abs_err": 0.3649,
+        "reaction_front_pos_err_um": 21.1268,
+        "pore_leakage_rel": 0.2463
+      },
+      "std_across_folds_and_seeds_3_confirmed": {
+        "mean_bandlimited_reduced_chi2": 11.2699,
+        "mean_bandlimited_rmse": 0.0899,
+        "mean_rmse": 0.0899,
+        "in_pellet_na_zn_corr_abs_err": 0.2946,
+        "reaction_front_pos_err_um": 8.0342,
+        "pore_leakage_rel": 0.0697
+      },
+      "std_across_seeds_of_3conf_mean": {
+        "mean_bandlimited_reduced_chi2": 3.1159,
+        "mean_bandlimited_rmse": 0.0171,
+        "mean_rmse": 0.0171,
+        "in_pellet_na_zn_corr_abs_err": 0.078,
+        "reaction_front_pos_err_um": 1.0397,
+        "pore_leakage_rel": 0.0096
+      },
+      "bootstrap_ci95_3_confirmed": {
+        "mean_bandlimited_reduced_chi2": {
+          "mean": 32.768,
+          "ci95_low": 25.1675,
+          "ci95_high": 39.889
+        },
+        "mean_bandlimited_rmse": {
+          "mean": 0.4282,
+          "ci95_low": 0.3653,
+          "ci95_high": 0.4848
+        },
+        "mean_rmse": {
+          "mean": 0.4286,
+          "ci95_low": 0.3656,
+          "ci95_high": 0.4852
+        },
+        "in_pellet_na_zn_corr_abs_err": {
+          "mean": 0.3649,
+          "ci95_low": 0.1877,
+          "ci95_high": 0.5599
+        },
+        "reaction_front_pos_err_um": {
+          "mean": 21.1268,
+          "ci95_low": 16.2129,
+          "ci95_high": 26.5199
+        },
+        "pore_leakage_rel": {
+          "mean": 0.2463,
+          "ci95_low": 0.2025,
+          "ci95_high": 0.294
+        }
+      },
+      "mean_all_4_slices": {
+        "mean_bandlimited_reduced_chi2": 43.8497,
+        "mean_bandlimited_rmse": 0.413,
+        "mean_rmse": 0.4133,
+        "in_pellet_na_zn_corr_abs_err": 0.3232,
+        "reaction_front_pos_err_um": 15.919,
+        "pore_leakage_rel": 0.2589
+      },
+      "std_across_folds_and_seeds_all_4": {
+        "mean_bandlimited_reduced_chi2": 21.6822,
+        "mean_bandlimited_rmse": 0.0823,
+        "mean_rmse": 0.0823,
+        "in_pellet_na_zn_corr_abs_err": 0.2672,
+        "reaction_front_pos_err_um": 11.392,
+        "pore_leakage_rel": 0.0642
+      },
+      "std_across_seeds_of_all4_mean": {
+        "mean_bandlimited_reduced_chi2": 3.6051,
+        "mean_bandlimited_rmse": 0.015,
+        "mean_rmse": 0.015,
+        "in_pellet_na_zn_corr_abs_err": 0.0654,
+        "reaction_front_pos_err_um": 0.7526,
+        "pore_leakage_rel": 0.007
+      },
+      "bootstrap_ci95_all_4": {
+        "mean_bandlimited_reduced_chi2": {
+          "mean": 43.8497,
+          "ci95_low": 32.237,
+          "ci95_high": 55.9691
+        },
+        "mean_bandlimited_rmse": {
+          "mean": 0.413,
+          "ci95_low": 0.3672,
+          "ci95_high": 0.4589
+        },
+        "mean_rmse": {
+          "mean": 0.4133,
+          "ci95_low": 0.3677,
+          "ci95_high": 0.4593
+        },
+        "in_pellet_na_zn_corr_abs_err": {
+          "mean": 0.3232,
+          "ci95_low": 0.1849,
+          "ci95_high": 0.4812
+        },
+        "reaction_front_pos_err_um": {
+          "mean": 15.919,
+          "ci95_low": 10.0085,
+          "ci95_high": 22.2966
+        },
+        "pore_leakage_rel": {
+          "mean": 0.2589,
+          "ci95_low": 0.2255,
+          "ci95_high": 0.2972
+        }
+      }
+    },
+    "XFUSE_Lite_Gated": {
+      "per_seed": {
+        "42": {
+          "43324": {
+            "fold_index": 0,
+            "seed": 42,
+            "fitted_flux_scale_alpha": 0.52006,
+            "metrics": {
+              "zn_rmse": 0.8256,
+              "zn_pearson_r": 0.95982,
+              "zn_ssim": 0.72812,
+              "zn_bandlimited_rmse": 0.82074,
+              "zn_bandlimited_pearson_r": 0.96029,
+              "zn_reduced_chi2": 113.47349,
+              "zn_bandlimited_reduced_chi2": 193.30509,
+              "na_rmse": 0.05421,
+              "na_pearson_r": 0.61002,
+              "na_ssim": 0.58984,
+              "na_bandlimited_rmse": 0.05388,
+              "na_bandlimited_pearson_r": 0.61427,
+              "na_reduced_chi2": 10.92529,
+              "na_bandlimited_reduced_chi2": 18.10413,
+              "in_pellet_na_zn_corr_pred": -0.178,
+              "in_pellet_na_zn_corr_ref": 0.02297,
+              "in_pellet_na_zn_corr_abs_err": 0.20098,
+              "reaction_front_pos_err_um": 0.09141,
+              "mean_rmse": 0.43991,
+              "mean_pearson_r": 0.78492,
+              "mean_ssim": 0.65898,
+              "mean_bandlimited_rmse": 0.43731,
+              "mean_bandlimited_pearson_r": 0.78728,
+              "mean_reduced_chi2": 62.19939,
+              "mean_bandlimited_reduced_chi2": 105.70461,
+              "t3b_pore_leakage_rel": 0.0,
+              "pore_leakage_rel": 0.0,
+              "t3b_solid_stoichiometry_cv": 0.78155
+            }
+          },
+          "43322": {
+            "fold_index": 1,
+            "seed": 42,
+            "fitted_flux_scale_alpha": 0.53461,
+            "metrics": {
+              "zn_rmse": 0.48784,
+              "zn_pearson_r": 0.98055,
+              "zn_ssim": 0.70505,
+              "zn_bandlimited_rmse": 0.48561,
+              "zn_bandlimited_pearson_r": 0.98075,
+              "zn_reduced_chi2": 32.89369,
+              "zn_bandlimited_reduced_chi2": 56.0391,
+              "na_rmse": 0.34368,
+              "na_pearson_r": 0.98474,
+              "na_ssim": 0.80732,
+              "na_bandlimited_rmse": 0.34122,
+              "na_bandlimited_pearson_r": 0.98499,
+              "na_reduced_chi2": 19.11717,
+              "na_bandlimited_reduced_chi2": 32.94977,
+              "in_pellet_na_zn_corr_pred": -0.77243,
+              "in_pellet_na_zn_corr_ref": -0.77941,
+              "in_pellet_na_zn_corr_abs_err": 0.00698,
+              "reaction_front_pos_err_um": 8.09342,
+              "mean_rmse": 0.41576,
+              "mean_pearson_r": 0.98265,
+              "mean_ssim": 0.75618,
+              "mean_bandlimited_rmse": 0.41342,
+              "mean_bandlimited_pearson_r": 0.98287,
+              "mean_reduced_chi2": 26.00543,
+              "mean_bandlimited_reduced_chi2": 44.49443,
+              "t3b_pore_leakage_rel": 0.0,
+              "pore_leakage_rel": 0.0,
+              "t3b_solid_stoichiometry_cv": 1.07439
+            }
+          },
+          "43323": {
+            "fold_index": 2,
+            "seed": 42,
+            "fitted_flux_scale_alpha": 0.51209,
+            "metrics": {
+              "zn_rmse": 0.41547,
+              "zn_pearson_r": 0.88366,
+              "zn_ssim": 0.49449,
+              "zn_bandlimited_rmse": 0.41411,
+              "zn_bandlimited_pearson_r": 0.88588,
+              "zn_reduced_chi2": 6.35249,
+              "zn_bandlimited_reduced_chi2": 10.83338,
+              "na_rmse": 0.58063,
+              "na_pearson_r": 0.96474,
+              "na_ssim": 0.64475,
+              "na_bandlimited_rmse": 0.5802,
+              "na_bandlimited_pearson_r": 0.96482,
+              "na_reduced_chi2": 17.56913,
+              "na_bandlimited_reduced_chi2": 30.17061,
+              "in_pellet_na_zn_corr_pred": -0.18881,
+              "in_pellet_na_zn_corr_ref": -0.63139,
+              "in_pellet_na_zn_corr_abs_err": 0.44258,
+              "reaction_front_pos_err_um": 13.13055,
+              "mean_rmse": 0.49805,
+              "mean_pearson_r": 0.9242,
+              "mean_ssim": 0.56962,
+              "mean_bandlimited_rmse": 0.49716,
+              "mean_bandlimited_pearson_r": 0.92535,
+              "mean_reduced_chi2": 11.96081,
+              "mean_bandlimited_reduced_chi2": 20.502,
+              "t3b_pore_leakage_rel": 0.0,
+              "pore_leakage_rel": 0.0,
+              "t3b_solid_stoichiometry_cv": 1.85466
+            }
+          },
+          "43325": {
+            "fold_index": 3,
+            "seed": 42,
+            "fitted_flux_scale_alpha": 0.51264,
+            "metrics": {
+              "zn_rmse": 0.11425,
+              "zn_pearson_r": -0.02108,
+              "zn_ssim": 0.02103,
+              "zn_bandlimited_rmse": 0.11386,
+              "zn_bandlimited_pearson_r": -0.02175,
+              "zn_reduced_chi2": 96.53811,
+              "zn_bandlimited_reduced_chi2": 164.61843,
+              "na_rmse": 0.53425,
+              "na_pearson_r": 0.97733,
+              "na_ssim": 0.72128,
+              "na_bandlimited_rmse": 0.53413,
+              "na_bandlimited_pearson_r": 0.97737,
+              "na_reduced_chi2": 7.54633,
+              "na_bandlimited_reduced_chi2": 12.96212,
+              "in_pellet_na_zn_corr_pred": 0.71624,
+              "in_pellet_na_zn_corr_ref": -0.57222,
+              "in_pellet_na_zn_corr_abs_err": 1.28846,
+              "reaction_front_pos_err_um": 23.91523,
+              "mean_rmse": 0.32425,
+              "mean_pearson_r": 0.47812,
+              "mean_ssim": 0.37116,
+              "mean_bandlimited_rmse": 0.324,
+              "mean_bandlimited_pearson_r": 0.47781,
+              "mean_reduced_chi2": 52.04222,
+              "mean_bandlimited_reduced_chi2": 88.79027,
+              "t3b_pore_leakage_rel": 0.0,
+              "pore_leakage_rel": 0.0,
+              "t3b_solid_stoichiometry_cv": 2.48555
+            }
+          }
+        },
+        "137": {
+          "43324": {
+            "fold_index": 0,
+            "seed": 137,
+            "fitted_flux_scale_alpha": 0.52006,
+            "metrics": {
+              "zn_rmse": 0.83197,
+              "zn_pearson_r": 0.95888,
+              "zn_ssim": 0.7224,
+              "zn_bandlimited_rmse": 0.82645,
+              "zn_bandlimited_pearson_r": 0.95942,
+              "zn_reduced_chi2": 116.2985,
+              "zn_bandlimited_reduced_chi2": 197.91372,
+              "na_rmse": 0.05896,
+              "na_pearson_r": 0.54341,
+              "na_ssim": 0.40586,
+              "na_bandlimited_rmse": 0.05799,
+              "na_bandlimited_pearson_r": 0.55346,
+              "na_reduced_chi2": 26.54873,
+              "na_bandlimited_reduced_chi2": 42.64009,
+              "in_pellet_na_zn_corr_pred": -0.27031,
+              "in_pellet_na_zn_corr_ref": 0.02297,
+              "in_pellet_na_zn_corr_abs_err": 0.29328,
+              "reaction_front_pos_err_um": 0.71356,
+              "mean_rmse": 0.44546,
+              "mean_pearson_r": 0.75115,
+              "mean_ssim": 0.56413,
+              "mean_bandlimited_rmse": 0.44222,
+              "mean_bandlimited_pearson_r": 0.75644,
+              "mean_reduced_chi2": 71.42362,
+              "mean_bandlimited_reduced_chi2": 120.2769,
+              "t3b_pore_leakage_rel": 0.0,
+              "pore_leakage_rel": 0.0,
+              "t3b_solid_stoichiometry_cv": 0.76995
+            }
+          },
+          "43322": {
+            "fold_index": 1,
+            "seed": 137,
+            "fitted_flux_scale_alpha": 0.53461,
+            "metrics": {
+              "zn_rmse": 0.4873,
+              "zn_pearson_r": 0.98095,
+              "zn_ssim": 0.71879,
+              "zn_bandlimited_rmse": 0.4846,
+              "zn_bandlimited_pearson_r": 0.98119,
+              "zn_reduced_chi2": 34.21213,
+              "zn_bandlimited_reduced_chi2": 58.1302,
+              "na_rmse": 0.34862,
+              "na_pearson_r": 0.98421,
+              "na_ssim": 0.81164,
+              "na_bandlimited_rmse": 0.34619,
+              "na_bandlimited_pearson_r": 0.98445,
+              "na_reduced_chi2": 18.98721,
+              "na_bandlimited_reduced_chi2": 32.76375,
+              "in_pellet_na_zn_corr_pred": -0.78052,
+              "in_pellet_na_zn_corr_ref": -0.77941,
+              "in_pellet_na_zn_corr_abs_err": 0.00111,
+              "reaction_front_pos_err_um": 8.38521,
+              "mean_rmse": 0.41796,
+              "mean_pearson_r": 0.98258,
+              "mean_ssim": 0.76521,
+              "mean_bandlimited_rmse": 0.41539,
+              "mean_bandlimited_pearson_r": 0.98282,
+              "mean_reduced_chi2": 26.59967,
+              "mean_bandlimited_reduced_chi2": 45.44698,
+              "t3b_pore_leakage_rel": 0.0,
+              "pore_leakage_rel": 0.0,
+              "t3b_solid_stoichiometry_cv": 1.06182
+            }
+          },
+          "43323": {
+            "fold_index": 2,
+            "seed": 137,
+            "fitted_flux_scale_alpha": 0.51209,
+            "metrics": {
+              "zn_rmse": 0.40628,
+              "zn_pearson_r": 0.87878,
+              "zn_ssim": 0.49899,
+              "zn_bandlimited_rmse": 0.40559,
+              "zn_bandlimited_pearson_r": 0.87969,
+              "zn_reduced_chi2": 6.28634,
+              "zn_bandlimited_reduced_chi2": 10.74518,
+              "na_rmse": 0.55264,
+              "na_pearson_r": 0.96847,
+              "na_ssim": 0.64073,
+              "na_bandlimited_rmse": 0.55222,
+              "na_bandlimited_pearson_r": 0.96854,
+              "na_reduced_chi2": 16.54658,
+              "na_bandlimited_reduced_chi2": 28.40265,
+              "in_pellet_na_zn_corr_pred": -0.13666,
+              "in_pellet_na_zn_corr_ref": -0.63139,
+              "in_pellet_na_zn_corr_abs_err": 0.49473,
+              "reaction_front_pos_err_um": 12.10555,
+              "mean_rmse": 0.47946,
+              "mean_pearson_r": 0.92362,
+              "mean_ssim": 0.56986,
+              "mean_bandlimited_rmse": 0.47891,
+              "mean_bandlimited_pearson_r": 0.92411,
+              "mean_reduced_chi2": 11.41646,
+              "mean_bandlimited_reduced_chi2": 19.57391,
+              "t3b_pore_leakage_rel": 0.0,
+              "pore_leakage_rel": 0.0,
+              "t3b_solid_stoichiometry_cv": 1.88116
+            }
+          },
+          "43325": {
+            "fold_index": 3,
+            "seed": 137,
+            "fitted_flux_scale_alpha": 0.51264,
+            "metrics": {
+              "zn_rmse": 0.11624,
+              "zn_pearson_r": -0.01164,
+              "zn_ssim": 0.011,
+              "zn_bandlimited_rmse": 0.11585,
+              "zn_bandlimited_pearson_r": -0.01209,
+              "zn_reduced_chi2": 96.269,
+              "zn_bandlimited_reduced_chi2": 164.0924,
+              "na_rmse": 0.53281,
+              "na_pearson_r": 0.97861,
+              "na_ssim": 0.72431,
+              "na_bandlimited_rmse": 0.53264,
+              "na_bandlimited_pearson_r": 0.97868,
+              "na_reduced_chi2": 7.57905,
+              "na_bandlimited_reduced_chi2": 13.0135,
+              "in_pellet_na_zn_corr_pred": 0.64387,
+              "in_pellet_na_zn_corr_ref": -0.57222,
+              "in_pellet_na_zn_corr_abs_err": 1.21609,
+              "reaction_front_pos_err_um": 23.39467,
+              "mean_rmse": 0.32453,
+              "mean_pearson_r": 0.48348,
+              "mean_ssim": 0.36766,
+              "mean_bandlimited_rmse": 0.32424,
+              "mean_bandlimited_pearson_r": 0.48329,
+              "mean_reduced_chi2": 51.92403,
+              "mean_bandlimited_reduced_chi2": 88.55295,
+              "t3b_pore_leakage_rel": 0.0,
+              "pore_leakage_rel": 0.0,
+              "t3b_solid_stoichiometry_cv": 2.43676
+            }
+          }
+        },
+        "2026": {
+          "43324": {
+            "fold_index": 0,
+            "seed": 2026,
+            "fitted_flux_scale_alpha": 0.52006,
+            "metrics": {
+              "zn_rmse": 0.83942,
+              "zn_pearson_r": 0.95906,
+              "zn_ssim": 0.71433,
+              "zn_bandlimited_rmse": 0.83569,
+              "zn_bandlimited_pearson_r": 0.95942,
+              "zn_reduced_chi2": 117.86726,
+              "zn_bandlimited_reduced_chi2": 201.33488,
+              "na_rmse": 0.05587,
+              "na_pearson_r": 0.62596,
+              "na_ssim": 0.54204,
+              "na_bandlimited_rmse": 0.0556,
+              "na_bandlimited_pearson_r": 0.62818,
+              "na_reduced_chi2": 13.00064,
+              "na_bandlimited_reduced_chi2": 21.53288,
+              "in_pellet_na_zn_corr_pred": -0.2013,
+              "in_pellet_na_zn_corr_ref": 0.02297,
+              "in_pellet_na_zn_corr_abs_err": 0.22427,
+              "reaction_front_pos_err_um": 0.14565,
+              "mean_rmse": 0.44765,
+              "mean_pearson_r": 0.79251,
+              "mean_ssim": 0.62819,
+              "mean_bandlimited_rmse": 0.44565,
+              "mean_bandlimited_pearson_r": 0.7938,
+              "mean_reduced_chi2": 65.43395,
+              "mean_bandlimited_reduced_chi2": 111.43388,
+              "t3b_pore_leakage_rel": 0.0,
+              "pore_leakage_rel": 0.0,
+              "t3b_solid_stoichiometry_cv": 0.79144
+            }
+          },
+          "43322": {
+            "fold_index": 1,
+            "seed": 2026,
+            "fitted_flux_scale_alpha": 0.53461,
+            "metrics": {
+              "zn_rmse": 0.48234,
+              "zn_pearson_r": 0.98168,
+              "zn_ssim": 0.70926,
+              "zn_bandlimited_rmse": 0.47995,
+              "zn_bandlimited_pearson_r": 0.98189,
+              "zn_reduced_chi2": 33.25658,
+              "zn_bandlimited_reduced_chi2": 56.60725,
+              "na_rmse": 0.3693,
+              "na_pearson_r": 0.98205,
+              "na_ssim": 0.80341,
+              "na_bandlimited_rmse": 0.36667,
+              "na_bandlimited_pearson_r": 0.98233,
+              "na_reduced_chi2": 21.19595,
+              "na_bandlimited_reduced_chi2": 36.47001,
+              "in_pellet_na_zn_corr_pred": -0.78214,
+              "in_pellet_na_zn_corr_ref": -0.77941,
+              "in_pellet_na_zn_corr_abs_err": 0.00273,
+              "reaction_front_pos_err_um": 8.52659,
+              "mean_rmse": 0.42582,
+              "mean_pearson_r": 0.98187,
+              "mean_ssim": 0.75634,
+              "mean_bandlimited_rmse": 0.42331,
+              "mean_bandlimited_pearson_r": 0.98211,
+              "mean_reduced_chi2": 27.22626,
+              "mean_bandlimited_reduced_chi2": 46.53863,
+              "t3b_pore_leakage_rel": 0.0,
+              "pore_leakage_rel": 0.0,
+              "t3b_solid_stoichiometry_cv": 1.06701
+            }
+          },
+          "43323": {
+            "fold_index": 2,
+            "seed": 2026,
+            "fitted_flux_scale_alpha": 0.51209,
+            "metrics": {
+              "zn_rmse": 0.40352,
+              "zn_pearson_r": 0.88819,
+              "zn_ssim": 0.50449,
+              "zn_bandlimited_rmse": 0.40305,
+              "zn_bandlimited_pearson_r": 0.88881,
+              "zn_reduced_chi2": 6.10638,
+              "zn_bandlimited_reduced_chi2": 10.44343,
+              "na_rmse": 0.57265,
+              "na_pearson_r": 0.96596,
+              "na_ssim": 0.6421,
+              "na_bandlimited_rmse": 0.57215,
+              "na_bandlimited_pearson_r": 0.96606,
+              "na_reduced_chi2": 16.72508,
+              "na_bandlimited_reduced_chi2": 28.69433,
+              "in_pellet_na_zn_corr_pred": -0.18343,
+              "in_pellet_na_zn_corr_ref": -0.63139,
+              "in_pellet_na_zn_corr_abs_err": 0.44797,
+              "reaction_front_pos_err_um": 11.81191,
+              "mean_rmse": 0.48808,
+              "mean_pearson_r": 0.92707,
+              "mean_ssim": 0.57329,
+              "mean_bandlimited_rmse": 0.4876,
+              "mean_bandlimited_pearson_r": 0.92743,
+              "mean_reduced_chi2": 11.41573,
+              "mean_bandlimited_reduced_chi2": 19.56888,
+              "t3b_pore_leakage_rel": 0.0,
+              "pore_leakage_rel": 0.0,
+              "t3b_solid_stoichiometry_cv": 1.85553
+            }
+          },
+          "43325": {
+            "fold_index": 3,
+            "seed": 2026,
+            "fitted_flux_scale_alpha": 0.51264,
+            "metrics": {
+              "zn_rmse": 0.1162,
+              "zn_pearson_r": -0.01998,
+              "zn_ssim": 0.01166,
+              "zn_bandlimited_rmse": 0.11585,
+              "zn_bandlimited_pearson_r": -0.02043,
+              "zn_reduced_chi2": 97.17601,
+              "zn_bandlimited_reduced_chi2": 165.73885,
+              "na_rmse": 0.5329,
+              "na_pearson_r": 0.97742,
+              "na_ssim": 0.72674,
+              "na_bandlimited_rmse": 0.53275,
+              "na_bandlimited_pearson_r": 0.97748,
+              "na_reduced_chi2": 7.68896,
+              "na_bandlimited_reduced_chi2": 13.20068,
+              "in_pellet_na_zn_corr_pred": 0.7167,
+              "in_pellet_na_zn_corr_ref": -0.57222,
+              "in_pellet_na_zn_corr_abs_err": 1.28892,
+              "reaction_front_pos_err_um": 25.00571,
+              "mean_rmse": 0.32455,
+              "mean_pearson_r": 0.47872,
+              "mean_ssim": 0.3692,
+              "mean_bandlimited_rmse": 0.3243,
+              "mean_bandlimited_pearson_r": 0.47853,
+              "mean_reduced_chi2": 52.43248,
+              "mean_bandlimited_reduced_chi2": 89.46976,
+              "t3b_pore_leakage_rel": 0.0,
+              "pore_leakage_rel": 0.0,
+              "t3b_solid_stoichiometry_cv": 2.41357
+            }
+          }
+        }
+      },
+      "mean_3_confirmed_slices": {
+        "mean_bandlimited_reduced_chi2": 51.4375,
+        "mean_bandlimited_rmse": 0.4098,
+        "mean_rmse": 0.4109,
+        "in_pellet_na_zn_corr_abs_err": 0.5766,
+        "reaction_front_pos_err_um": 14.9299,
+        "pore_leakage_rel": 0.0
+      },
+      "std_across_folds_and_seeds_3_confirmed": {
+        "mean_bandlimited_reduced_chi2": 28.5097,
+        "mean_bandlimited_rmse": 0.0672,
+        "mean_rmse": 0.0675,
+        "in_pellet_na_zn_corr_abs_err": 0.5217,
+        "reaction_front_pos_err_um": 6.7117,
+        "pore_leakage_rel": 0.0
+      },
+      "std_across_seeds_of_3conf_mean": {
+        "mean_bandlimited_reduced_chi2": 0.2995,
+        "mean_bandlimited_rmse": 0.0026,
+        "mean_rmse": 0.0026,
+        "in_pellet_na_zn_corr_abs_err": 0.0042,
+        "reaction_front_pos_err_um": 0.2149,
+        "pore_leakage_rel": 0.0
+      },
+      "bootstrap_ci95_3_confirmed": {
+        "mean_bandlimited_reduced_chi2": {
+          "mean": 51.4375,
+          "ci95_low": 33.288,
+          "ci95_high": 71.4558
+        },
+        "mean_bandlimited_rmse": {
+          "mean": 0.4098,
+          "ci95_low": 0.3645,
+          "ci95_high": 0.4542
+        },
+        "mean_rmse": {
+          "mean": 0.4109,
+          "ci95_low": 0.3655,
+          "ci95_high": 0.4552
+        },
+        "in_pellet_na_zn_corr_abs_err": {
+          "mean": 0.5766,
+          "ci95_low": 0.255,
+          "ci95_high": 0.9393
+        },
+        "reaction_front_pos_err_um": {
+          "mean": 14.9299,
+          "ci95_low": 10.9277,
+          "ci95_high": 19.7332
+        },
+        "pore_leakage_rel": {
+          "mean": 0.0,
+          "ci95_low": 0.0,
+          "ci95_high": 0.0
+        }
+      },
+      "mean_all_4_slices": {
+        "mean_bandlimited_reduced_chi2": 66.6961,
+        "mean_bandlimited_rmse": 0.4178,
+        "mean_rmse": 0.4193,
+        "in_pellet_na_zn_corr_abs_err": 0.4923,
+        "reaction_front_pos_err_um": 11.2766,
+        "pore_leakage_rel": 0.0
+      },
+      "std_across_folds_and_seeds_all_4": {
+        "mean_bandlimited_reduced_chi2": 36.2913,
+        "mean_bandlimited_rmse": 0.0599,
+        "mean_rmse": 0.0602,
+        "in_pellet_na_zn_corr_abs_err": 0.4752,
+        "reaction_front_pos_err_um": 8.5932,
+        "pore_leakage_rel": 0.0
+      },
+      "std_across_seeds_of_all4_mean": {
+        "mean_bandlimited_reduced_chi2": 1.4661,
+        "mean_bandlimited_rmse": 0.0021,
+        "mean_rmse": 0.0019,
+        "in_pellet_na_zn_corr_abs_err": 0.0068,
+        "reaction_front_pos_err_um": 0.0935,
+        "pore_leakage_rel": 0.0
+      },
+      "bootstrap_ci95_all_4": {
+        "mean_bandlimited_reduced_chi2": {
+          "mean": 66.6961,
+          "ci95_low": 47.3357,
+          "ci95_high": 86.3028
+        },
+        "mean_bandlimited_rmse": {
+          "mean": 0.4178,
+          "ci95_low": 0.382,
+          "ci95_high": 0.4509
+        },
+        "mean_rmse": {
+          "mean": 0.4193,
+          "ci95_low": 0.3828,
+          "ci95_high": 0.4525
+        },
+        "in_pellet_na_zn_corr_abs_err": {
+          "mean": 0.4923,
+          "ci95_low": 0.2461,
+          "ci95_high": 0.7755
+        },
+        "reaction_front_pos_err_um": {
+          "mean": 11.2766,
+          "ci95_low": 6.5172,
+          "ci95_high": 16.2061
+        },
+        "pore_leakage_rel": {
+          "mean": 0.0,
+          "ci95_low": 0.0,
+          "ci95_high": 0.0
+        }
+      }
+    }
+  },
+  "t4_sparse_view_neural_baselines": {
+    "10_views_8x": {
+      "num_slices_per_seed": 8,
+      "num_seeds": 3,
+      "mean": {
+        "reduced_chi2": 15.5227,
+        "rmse": 0.1876,
+        "frc_0p5_cyc_per_px": 0.2599,
+        "frc_full_sb_0p5_cyc_per_px": 0.3071
+      },
+      "std_pooled_slices_and_seeds": {
+        "reduced_chi2": 18.575,
+        "rmse": 0.1007,
+        "frc_0p5_cyc_per_px": 0.0557,
+        "frc_full_sb_0p5_cyc_per_px": 0.0588
+      },
+      "std_across_seeds": {
+        "reduced_chi2": 1.0215,
+        "rmse": 0.0048,
+        "frc_0p5_cyc_per_px": 0.0199,
+        "frc_full_sb_0p5_cyc_per_px": 0.0168
+      },
+      "bootstrap_ci95": {
+        "reduced_chi2": {
+          "mean": 15.5227,
+          "ci95_low": 8.9091,
+          "ci95_high": 23.5068
+        },
+        "rmse": {
+          "mean": 0.1876,
+          "ci95_low": 0.1493,
+          "ci95_high": 0.2306
+        },
+        "frc_0p5_cyc_per_px": {
+          "mean": 0.2599,
+          "ci95_low": 0.2372,
+          "ci95_high": 0.2832
+        },
+        "frc_full_sb_0p5_cyc_per_px": {
+          "mean": 0.3071,
+          "ci95_low": 0.2858,
+          "ci95_high": 0.3316
+        }
+      }
+    },
+    "20_views_4x": {
+      "num_slices_per_seed": 8,
+      "num_seeds": 3,
+      "mean": {
+        "reduced_chi2": 4.3535,
+        "rmse": 0.1044,
+        "frc_0p5_cyc_per_px": 0.3491,
+        "frc_full_sb_0p5_cyc_per_px": 0.3985
+      },
+      "std_pooled_slices_and_seeds": {
+        "reduced_chi2": 4.9851,
+        "rmse": 0.0463,
+        "frc_0p5_cyc_per_px": 0.0465,
+        "frc_full_sb_0p5_cyc_per_px": 0.0443
+      },
+      "std_across_seeds": {
+        "reduced_chi2": 0.3425,
+        "rmse": 0.001,
+        "frc_0p5_cyc_per_px": 0.0027,
+        "frc_full_sb_0p5_cyc_per_px": 0.0114
+      },
+      "bootstrap_ci95": {
+        "reduced_chi2": {
+          "mean": 4.3535,
+          "ci95_low": 2.563,
+          "ci95_high": 6.5172
+        },
+        "rmse": {
+          "mean": 0.1044,
+          "ci95_low": 0.0856,
+          "ci95_high": 0.1225
+        },
+        "frc_0p5_cyc_per_px": {
+          "mean": 0.3491,
+          "ci95_low": 0.3312,
+          "ci95_high": 0.3687
+        },
+        "frc_full_sb_0p5_cyc_per_px": {
+          "mean": 0.3985,
+          "ci95_low": 0.3814,
+          "ci95_high": 0.417
+        }
+      }
+    },
+    "40_views_2x": {
+      "num_slices_per_seed": 8,
+      "num_seeds": 3,
+      "mean": {
+        "reduced_chi2": 3.0401,
+        "rmse": 0.0711,
+        "frc_0p5_cyc_per_px": 0.4436,
+        "frc_full_sb_0p5_cyc_per_px": 0.4861
+      },
+      "std_pooled_slices_and_seeds": {
+        "reduced_chi2": 5.8916,
+        "rmse": 0.026,
+        "frc_0p5_cyc_per_px": 0.0455,
+        "frc_full_sb_0p5_cyc_per_px": 0.0316
+      },
+      "std_across_seeds": {
+        "reduced_chi2": 0.0952,
+        "rmse": 0.003,
+        "frc_0p5_cyc_per_px": 0.0034,
+        "frc_full_sb_0p5_cyc_per_px": 0.0045
+      },
+      "bootstrap_ci95": {
+        "reduced_chi2": {
+          "mean": 3.0401,
+          "ci95_low": 0.8293,
+          "ci95_high": 5.4077
+        },
+        "rmse": {
+          "mean": 0.0711,
+          "ci95_low": 0.0602,
+          "ci95_high": 0.0815
+        },
+        "frc_0p5_cyc_per_px": {
+          "mean": 0.4436,
+          "ci95_low": 0.4248,
+          "ci95_high": 0.4619
+        },
+        "frc_full_sb_0p5_cyc_per_px": {
+          "mean": 0.4861,
+          "ci95_low": 0.4722,
+          "ci95_high": 0.4967
+        }
+      }
+    }
+  }
+}

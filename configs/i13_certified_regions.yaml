@@ -1,7 +1,3 @@
-# Canonical 7-DOF Multi-Resolution I13-2 Zn-13X Registration & Certified Regions
-# Generated directly via BASE-Laboratory/MultimodalBenchmark (registration.i13_ladder)
-# Companion to Green et al., Scientific Data 12, 329 (2025) - https://doi.org/10.1038/s41597-025-04605-9
-
 schema_version: 2.1.0
 source_repository: https://github.com/BASE-Laboratory/MultimodalBenchmark
 source_module: registration.i13_ladder
@@ -301,3 +297,196 @@ full_savu_32bit:
       - 1920
       - 1920
       local_tomography_valid_radius_fraction: 0.78
+float32_savu_refit:
+  schema_version: 2.1.0
+  status: refitted_on_32bit_float32_savu_volumes
+  z_window_ref_0p8125um:
+  - 640
+  - 1280
+  stream_stride: 4
+  valid_radius_fraction: 0.82
+  tracks:
+    1p604x:
+      lr_scan: '169068'
+      hr_scan: '169067'
+      nominal_ratio: 1.6
+      true_magnification_ratio: 1.60006
+      fitted_scale_factor_lr_over_hr_nom: 0.999961
+      coarse_3d_fft_ncc_peak: 0.46279
+      final_mattes_mi: -0.510047
+      similarity_transform_hr_to_lr:
+        matrix_3x3:
+        - - 0.9999603884642121
+          - -0.00018533148218829678
+          - 0.000518081753646895
+        - - 0.00018553087708155516
+          - 0.9999604485850841
+          - -0.0003848347316358393
+        - - -0.0005180103815574567
+          - 0.0003849307973308561
+          - 0.9999603315869512
+        translation_xyz_um:
+        - -0.57502120683719
+        - 0.520216693566302
+        - -50.85016423847364
+        center_xyz_um:
+        - -138.9375
+        - 23.5625
+        - 645.9375
+        scale: 0.999960539848428
+        versor_xyzw:
+        - 0.00019244898715500058
+        - 0.0002590332698932358
+        - 9.271925375926378e-05
+        - 0.9999999436341446
+      tre_mean_um: 59.96597480179603
+      tre_median_um: 59.72059632350138
+      tre_p95_um: 105.46153874409252
+      num_matched_landmarks: 148
+    2p026x:
+      lr_scan: '169067'
+      hr_scan: '169066'
+      nominal_ratio: 2.0
+      true_magnification_ratio: 2.02702
+      fitted_scale_factor_lr_over_hr_nom: 0.986672
+      coarse_3d_fft_ncc_peak: 0.51992
+      final_mattes_mi: -0.188941
+      similarity_transform_hr_to_lr:
+        matrix_3x3:
+        - - 0.9866703663023758
+          - 0.00133273550573024
+          - -0.0010209543862377813
+        - - -0.0013333893291878598
+          - 0.9866706915802319
+          - -0.0006314432160425743
+        - - 0.0010201003302715633
+          - 0.0006328220208275004
+          - 0.986671064338393
+        translation_xyz_um:
+        - -0.042141849228505154
+        - 0.43229763887274913
+        - -64.27048195007973
+        center_xyz_um:
+        - -45.90625
+        - 35.34375
+        - 149.09375
+        scale: 0.9866717946060135
+        versor_xyzw:
+        - 0.00032033594306260586
+        - -0.0005171566601594316
+        - -0.00067553515544768
+        - 0.9999995867929777
+      tre_mean_um: 25.690089517251216
+      tre_median_um: 25.694925349349
+      tre_p95_um: 38.4907878319923
+      num_matched_landmarks: 23
+    2p493x:
+      lr_scan: '169066'
+      hr_scan: '169065'
+      nominal_ratio: 2.5
+      true_magnification_ratio: 2.4851
+      fitted_scale_factor_lr_over_hr_nom: 1.005996
+      coarse_3d_fft_ncc_peak: 0.38823
+      final_mattes_mi: -0.056302
+      similarity_transform_hr_to_lr:
+        matrix_3x3:
+        - - 1.0058263412040045
+          - -0.01702037720870093
+          - -0.007254938286746915
+        - - 0.017015583220552296
+          - 1.005852324878932
+          - -0.0007255983855121973
+        - - 0.0072661748902315545
+          - 0.0006027644864560614
+          - 1.0059700767951023
+        translation_xyz_um:
+        - 0.6120243753983645
+        - 2.898658073256802
+        - -20.02756491723181
+        center_xyz_um:
+        - -2.1125000000000114
+        - -2.1125000000000114
+        - 59.63749999999999
+        scale: 1.0059964990146364
+        versor_xyzw:
+        - 0.0003301251843883492
+        - -0.0036087918943195608
+        - 0.008458628248087822
+        - 0.9999576587269018
+      tre_mean_um: 27.130878685502122
+      tre_median_um: 30.321740483948503
+      tre_p95_um: 37.48177432236453
+      num_matched_landmarks: 37
+    5p051x:
+      lr_scan: '169067'
+      hr_scan: '169065'
+      nominal_ratio: 5.0
+      true_magnification_ratio: 4.89558
+      fitted_scale_factor_lr_over_hr_nom: 1.021329
+      coarse_3d_fft_ncc_peak: 0.35566
+      final_mattes_mi: -0.051993
+      similarity_transform_hr_to_lr:
+        matrix_3x3:
+        - - 1.0213074869287317
+          - -0.0004491938414580403
+          - 0.006618945583135718
+        - - 0.00046841502671682213
+          - 1.0213246233904882
+          - -0.002964678070378718
+        - - -0.006617613097066157
+          - 0.002967651190931099
+          - 1.02130328273032
+        translation_xyz_um:
+        - 16.174419503760877
+        - 8.397194732888211
+        - -86.52256786936348
+        center_xyz_um:
+        - -2.1125000000000114
+        - -2.1125000000000114
+        - 59.63749999999999
+        scale: 1.021329033696987
+        versor_xyzw:
+        - 0.001452119397575463
+        - 0.0032400534039850534
+        - 0.0002246128928740179
+        - 0.9999936714560962
+      tre_mean_um: 181.58975055656222
+      tre_median_um: 159.6738981406511
+      tre_p95_um: 343.79270684514995
+      num_matched_landmarks: 0
+    8p101x:
+      exploratory: true
+      chained_from:
+      - 2p493x
+      - 2p026x
+      - 1p604x
+      lr_scan: '169068'
+      hr_scan: '169065'
+      nominal_ratio: 8.0
+      true_magnification_ratio: 8.06005
+      fitted_scale_factor_lr_over_hr_nom: 0.992549
+      similarity_transform_hr_to_lr:
+        matrix_3x3:
+        - - 0.9923963808737697
+          - -0.015636276507220527
+          - -0.0076714523593491265
+        - - 0.015623389383469832
+          - 0.9924247354418543
+          - -0.0017249008684456458
+        - - 0.007697663832910742
+          - 0.0016038814866522193
+          - 0.9925180575845259
+        translation_xyz_um:
+        - -0.8793537036493695
+        - 4.605481141752297
+        - -133.7182552823838
+        center_xyz_um:
+        - -2.1125000000000114
+        - -2.1125000000000114
+        - 59.63749999999999
+        scale: 0.9925492033625678
+        versor_xyzw:
+        - 0.0008384752248005712
+        - -0.0038712723691760645
+        - 0.007873886781677792
+        - 0.99996115530379

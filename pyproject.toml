@@ -60,6 +60,9 @@ notebooks = [
   "matplotlib>=3.7",
   "jupyter>=1.0",
 ]
+ml = [
+  "torch>=2.1",
+]
 dev = [
   "pytest>=7.4",
   "SimpleITK>=2.3",

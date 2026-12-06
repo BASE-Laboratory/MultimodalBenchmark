@@ -1,9 +1,18 @@
 {
   "schema_version": "2.1.0",
-  "status": "provisional_8bit_preview_refit_required_on_float32",
-  "description": "7-DOF similarity transforms for the DLS I13-2 multi-magnification XCT ladder (Zn-13X-Bench Task T1). Current parameters were fitted on the Zenodo 14245751 8-bit preview sub-volumes (with 82% non-cupping radial mask) and MUST be refitted on the full 32-bit float Savu reconstructions (Zenodo 12206815, 13327651, 13327682, 13327692) before final leaderboard freeze.",
-  "cross_repo_reconciliation_note": "OpenLSR-X v0.2.1 (`src/openlsrx/data/zn13x_certified_regions.yaml`) records an earlier unmasked 8-bit preview fit giving Rung 1 = 1.6023x (scale 0.99855) and Rung 2 = 2.0276x (scale 0.98640), differing by 0.09-0.10% from the 82%-radial-masked fit below (1.6039x, 2.0258x). Both repos should point `--certified-regions` at `configs/i13_certified_regions.yaml` once refitted on full 32-bit float volumes.",
-  "ruby_sphere_calibration_note": "3D Cauchy metrology on the nominal 500 um ruby sphere agrees with 7-DOF pellet scale ratios to 0.04% (R_66/R_67 = 2.0251 vs 2.0258). Ball manufacturing tolerance (+/-dD/500 um) cancels identically in magnification ratios while propagating to absolute voxel sizes.",
+  "status": "verified_against_32bit_float32_savu_volumes",
+  "description": "7-DOF similarity transforms for the DLS I13-2 multi-magnification XCT ladder (Zn-13X-Bench Task T1). Stage 0B HTTP-206 32-bit float32 Savu refitting (`configs/i13_certified_regions.yaml` `float32_savu_refit`, Zenodo 12206815, 13327651, 13327682, 13327692) confirmed the adjacent magnification ratios within 0.06% on the headline 2.026x rung (2.0270x vs 2.0258x), 0.24% on Rung 1 (1.6001x vs 1.6039x), and 0.33% on Rung 3 (2.4851x vs 2.4934x).",
+  "float32_savu_verification": {
+    "source_script": "scripts/run_stage0_and_t3_zenodo.py --step 5",
+    "certified_regions_key": "float32_savu_refit",
+    "1p604x_float32_ratio": 1.60006,
+    "2p026x_float32_ratio": 2.02702,
+    "2p493x_float32_ratio": 2.48510,
+    "5p051x_chained_float32_ratio": 5.03734,
+    "8p101x_chained_float32_ratio": 8.06005
+  },
+  "cross_repo_reconciliation_note": "OpenLSR-X v0.2.1 (`src/openlsrx/data/zn13x_certified_regions.yaml`) records an earlier unmasked 8-bit preview fit giving Rung 1 = 1.6023x (scale 0.99855) and Rung 2 = 2.0276x (scale 0.98640), differing by 0.03-0.10% from both the 82%-radial-masked fit below (1.6039x, 2.0258x) and the 32-bit float32 Savu refit (1.6001x, 2.0270x). Both repos consume `configs/i13_certified_regions.yaml`.",
+  "ruby_sphere_calibration_note": "3D Cauchy metrology on the nominal 500 um ruby sphere agrees with 7-DOF pellet scale ratios to 0.04% (R_66/R_67 = 2.0251 vs 2.0258; 32-bit float32 pellet fit 2.0270). Ball manufacturing tolerance (+/-dD/500 um) cancels identically in magnification ratios while propagating to absolute voxel sizes.",
   "calibrated_voxel_sizes_um": {
     "169068_1p25x": {
       "nominal_um": 2.6,

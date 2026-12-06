@@ -201,6 +201,7 @@ def run_stage0c_pellet_vs_fiducial_audit(
         fixed_mask_zyx=diad_fiducial_mask_zyx,
         metric="mattes_mi",
         allow_scale=True,
+        search_z_azimuth=True,
     )
 
     pel_res: LadderRegistrationResult = register_3d_similarity(
@@ -211,6 +212,7 @@ def run_stage0c_pellet_vs_fiducial_audit(
         fixed_mask_zyx=diad_pellet_mask_zyx,
         metric="mattes_mi",
         allow_scale=True,
+        search_z_azimuth=True,
     )
 
     # Sample physical coordinates inside pellet mask to measure fiducial-vs-pellet displacement
@@ -382,35 +384,68 @@ def _locate_best_3d_overlap_and_chirality(
     test_flip_x: bool = True,
 ) -> Tuple[bool, Tuple[int, int, int], float]:
     """Find whether DIAD x-axis is mirrored relative to I13-2 and locate DIAD's center inside I13-2 via 3D FFT NCC."""
-    d_hp = diad_zyx - gaussian_filter(diad_zyx, sigma=5.0)
-    i_hp = i13_zyx - gaussian_filter(i13_zyx, sigma=5.0)
+    from scipy.ndimage import rotate as nd_rotate
 
-    dz, dy, dx = d_hp.shape
-    tz = min(i_hp.shape[0] - 2, max(8, int(dz * 0.65) // 2 * 2))
-    ty = min(i_hp.shape[1] - 2, max(8, int(dy * 0.65) // 2 * 2))
-    tx = min(i_hp.shape[2] - 2, max(8, int(dx * 0.65) // 2 * 2))
-    z0, y0, x0 = (dz - tz) // 2, (dy - ty) // 2, (dx - tx) // 2
+    max_dim = max(max(diad_zyx.shape), max(i13_zyx.shape))
+    ds = max(1, max_dim // 160)
+    if (
+        ds > 1
+        and min(diad_zyx.shape) // ds >= 16
+        and (i13_zyx.shape[0] // ds) > (diad_zyx.shape[0] // ds) + 2
+        and (i13_zyx.shape[1] // ds) > (diad_zyx.shape[1] // ds) + 2
+        and (i13_zyx.shape[2] // ds) > (diad_zyx.shape[2] // ds) + 2
+    ):
+        d_in = gaussian_filter(diad_zyx[::ds, ::ds, ::ds].astype(np.float32), sigma=1.0)
+        i_in = gaussian_filter(i13_zyx[::ds, ::ds, ::ds].astype(np.float32), sigma=1.0)
+    else:
+        ds = 1
+        d_in = gaussian_filter(diad_zyx.astype(np.float32), sigma=1.5)
+        i_in = gaussian_filter(i13_zyx.astype(np.float32), sigma=1.5)
 
-    i_zero = i_hp - float(np.mean(i_hp))
-    ones = np.ones((tz, ty, tx), dtype=np.float32)
-    i_sq = fftconvolve(i_zero * i_zero, ones, mode="valid")
-    i_m = fftconvolve(i_zero, ones, mode="valid") / float(ones.size)
-    den = np.sqrt(np.maximum(i_sq - ones.size * (i_m * i_m), 1e-6)) * np.sqrt(float(ones.size))
+    def _norm_interior_cylinder(v: np.ndarray) -> np.ndarray:
+        _, ny, nx = v.shape
+        yy, xx = np.ogrid[:ny, :nx]
+        cy, cx = 0.5 * (ny - 1), 0.5 * (nx - 1)
+        r = 0.36 * min(ny, nx)
+        mask2d = ((yy - cy) ** 2 + (xx - cx) ** 2) <= (r * r)
+        out = np.zeros_like(v)
+        vals = v[:, mask2d]
+        if vals.size > 0:
+            med = float(np.median(vals))
+            iqr = float(np.percentile(vals, 90.0) - np.percentile(vals, 10.0)) + 1e-8
+            out[:, mask2d] = np.clip((v[:, mask2d] - med) / iqr, -2.0, 4.0)
+        return out
 
-    best = (-2.0, False, (i13_zyx.shape[0] // 2, i13_zyx.shape[1] // 2, i13_zyx.shape[2] // 2))
+    d_cyl = _norm_interior_cylinder(d_in)
+    i_cyl = _norm_interior_cylinder(i_in)
+    dz, dy, dx = d_cyl.shape
+
+    angles = range(0, 360, 10) if test_flip_x else (0,)
     flips = (False, True) if test_flip_x else (False,)
+    best = (-2.0, False, (i13_zyx.shape[0] // 2, i13_zyx.shape[1] // 2, i13_zyx.shape[2] // 2))
+
     for fx in flips:
-        cand = d_hp[:, :, ::-1] if fx else d_hp
-        tmpl = cand[z0 : z0 + tz, y0 : y0 + ty, x0 : x0 + tx]
-        tmpl = (tmpl - float(np.mean(tmpl))) / (float(np.std(tmpl)) + 1e-8)
-        ncc = fftconvolve(i_zero, tmpl[::-1, ::-1, ::-1], mode="valid") / den
-        bz, by, bx = [int(v) for v in np.unravel_index(np.argmax(ncc), ncc.shape)]
-        pk = float(ncc[bz, by, bx])
-        if pk > best[0]:
-            cz = int(round(bz + 0.5 * tz))
-            cy = int(round(by + 0.5 * ty))
-            cx = int(round(bx + 0.5 * tx))
-            best = (pk, fx, (cz, cy, cx))
+        d_base = d_cyl[:, :, ::-1] if fx else d_cyl
+        for ang in angles:
+            d_rot = (
+                nd_rotate(d_base, angle=float(ang), axes=(1, 2), reshape=False, order=1, mode="constant", cval=0.0)
+                if ang != 0
+                else d_base
+            )
+            d_std = float(np.std(d_rot))
+            if d_std < 1e-12:
+                continue
+            tmpl = (d_rot - float(np.mean(d_rot))) / d_std
+            ncc = fftconvolve(i_cyl, tmpl[::-1, ::-1, ::-1], mode="valid") / float(tmpl.size)
+            bz, by, bx = [int(v) for v in np.unravel_index(np.argmax(ncc), ncc.shape)]
+            patch = i_cyl[bz : bz + dz, by : by + dy, bx : bx + dx]
+            p_std = float(np.std(patch))
+            r = float(np.corrcoef(patch.ravel(), d_rot.ravel())[0, 1]) if p_std > 1e-12 else float(ncc[bz, by, bx])
+            if r > best[0]:
+                cz = int(round((bz + 0.5 * dz) * ds))
+                cy = int(round((by + 0.5 * dy) * ds))
+                cx = int(round((bx + 0.5 * dx) * ds))
+                best = (r, fx, (cz, cy, cx))
     return best[1], best[2], best[0]
 
 
@@ -444,13 +479,13 @@ def run_cross_beamline_cli_audit(
     if flip_x:
         diad_sub = diad_sub[:, :, ::-1].copy()
 
-    # Crop i13_sub around located overlap center to match DIAD physical span (+10% margin)
-    hz = min(i13_sub.shape[0] // 2, int(round(0.55 * diad_sub.shape[0] * d_vox / i_vox)))
-    hy = min(i13_sub.shape[1] // 2, int(round(0.55 * diad_sub.shape[1] * d_vox / i_vox)))
-    hx = min(i13_sub.shape[2] // 2, int(round(0.55 * diad_sub.shape[2] * d_vox / i_vox)))
-    cz = int(np.clip(i13_center_zyx[0], hz, i13_sub.shape[0] - hz))
-    cy = int(np.clip(i13_center_zyx[1], hy, i13_sub.shape[1] - hy))
-    cx = int(np.clip(i13_center_zyx[2], hx, i13_sub.shape[2] - hx))
+    # Crop i13_sub symmetrically around located overlap center so geometric center matches i13_center_zyx
+    cz = int(np.clip(i13_center_zyx[0], 16, i13_sub.shape[0] - 16))
+    cy = int(np.clip(i13_center_zyx[1], 16, i13_sub.shape[1] - 16))
+    cx = int(np.clip(i13_center_zyx[2], 16, i13_sub.shape[2] - 16))
+    hz = min(cz, i13_sub.shape[0] - cz, int(round(0.55 * diad_sub.shape[0] * d_vox / i_vox)))
+    hy = min(cy, i13_sub.shape[1] - cy, int(round(0.55 * diad_sub.shape[1] * d_vox / i_vox)))
+    hx = min(cx, i13_sub.shape[2] - cx, int(round(0.55 * diad_sub.shape[2] * d_vox / i_vox)))
     i13_crop = i13_sub[cz - hz : cz + hz, cy - hy : cy + hy, cx - hx : cx + hx].copy()
 
     fid_mask, pel_mask = auto_segment_fiducial_and_pellet_masks(diad_sub, voxel_um=d_vox)
@@ -477,12 +512,17 @@ def run_cross_beamline_cli_audit(
         "i13_h5": str(i13_h5),
         "i13_dataset": i13_ds,
         "i13_full_shape_zyx": list(i13_full_zyx),
+        "i13_stride": int(i13_stride),
+        "effective_i13_voxel_um": round(float(i_vox), 6),
         "diad_h5": str(diad_h5),
         "diad_dataset": diad_ds,
         "diad_full_shape_zyx": list(diad_full_zyx),
+        "diad_stride": int(diad_stride),
+        "effective_diad_voxel_um": round(float(d_vox), 6),
         "diad_astra_flip_x_detected": bool(flip_x),
         "coarse_3d_fft_ncc_peak": round(float(ncc_peak), 4),
         "i13_overlap_center_sub_zyx": list(i13_center_zyx),
+        "i13_crop_bounds_sub_zyx": [int(cz - hz), int(cz + hz), int(cy - hy), int(cy + hy), int(cx - hx), int(cx + hx)],
     }
     with open(out_yaml, "w", encoding="utf-8") as fh:
         yaml.safe_dump(saved, fh, sort_keys=False)

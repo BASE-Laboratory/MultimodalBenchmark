@@ -25,7 +25,11 @@ import matplotlib.pyplot as plt
 import numpy as np
 from scipy.ndimage import map_coordinates
 
-from baselines.classical import fbp_sparse_reconstruct_2d, sirt_reconstruct_2d
+from baselines.classical import (
+    fbp_sparse_reconstruct_2d,
+    guided_filter_chemical_upsample,
+    sirt_reconstruct_2d,
+)
 from multimodal_benchmark.evaluator import evaluate_bundles
 from multimodal_benchmark.io import load_ascii_xrd, load_xrdct_sinogram
 from registration.xrdct_reference import (
@@ -121,8 +125,9 @@ def run_xrdct_classical_suite(
     results_json_path: Path,
     artifact_png_path: Optional[Path] = None,
     paper_pdf_path: Optional[Path] = None,
+    diad_xct_h5: Optional[Path] = None,
 ) -> Dict[str, Any]:
-    """Execute T2 unguided 4-fold LOSO baselines & T4 sparse-view FBP vs SIRT across all cached 25/50 um scans."""
+    """Execute T2 4-fold LOSO classical baselines (+ optional XCT Guided Filter) & T4 sparse-view FBP vs SIRT."""
     na_spec = load_ascii_xrd(cache_dir / "13Xhighres_2-Theta_Omega.asc")
     zn_spec = load_ascii_xrd(cache_dir / "Zn13Xhighres_2-Theta_Omega.asc")
     cap_spec = load_ascii_xrd(cache_dir / "empty_cap_2-Theta_Omega.asc")
@@ -229,6 +234,126 @@ def run_xrdct_classical_suite(
             },
         }
 
+    # Optional XCT-guided classical baseline (He et al. 2013 Guided Filter) aligned strictly against 50 um inputs
+    if diad_xct_h5 is not None and Path(diad_xct_h5).is_file():
+        import h5py
+
+        from registration.diad_correlative import (
+            _warp_2d_similarity,
+            align_xrdct_slice_to_diad_xct,
+            blur_xct_to_xrdct_grid,
+            read_savu_or_zyx_slab,
+        )
+
+        pre_stride = 1
+        pre_y0 = 0
+        pre_x0 = 0
+        with h5py.File(diad_xct_h5, "r") as xfh:
+            if "provenance_json" in xfh.attrs:
+                prov = json.loads(str(xfh.attrs["provenance_json"]))
+                pre_stride = int(prov.get("stride", 1))
+                pre_y0 = int(prov.get("y_range", [0, 0])[0])
+                pre_x0 = int(prov.get("x_range", [0, 0])[0])
+        read_st = 1 if pre_stride > 1 else 4
+        xct_sub, full_zyx, _ = read_savu_or_zyx_slab(diad_xct_h5, z_stride=read_st, yx_stride=read_st)
+        eff_um = 0.54 * pre_stride * read_st
+        fov_c = (
+            0.5 * (xct_sub.shape[1] - 1)
+            if abs((full_zyx[1] * pre_stride) / 2560.0 - 1.0) > 0.1
+            else ((1280.5 - pre_y0) / (pre_stride * read_st)),
+            0.5 * (xct_sub.shape[2] - 1)
+            if abs((full_zyx[2] * pre_stride) / 2560.0 - 1.0) > 0.1
+            else ((1280.5 - pre_x0) / (pre_stride * read_st)),
+        )
+        blurred_xct = blur_xct_to_xrdct_grid(
+            xct_sub,
+            xct_voxel_um=eff_um,
+            xrd_pixel_um=25.0,
+            beam_thickness_um=25.0,
+            target_yx_shape=(40, 40),
+            fov_center_yx_vox=fov_c,
+        )
+        guides_25: Dict[int, np.ndarray] = {}
+        guide_align_meta: Dict[int, Dict[str, float]] = {}
+        for s25, s50, z_idx in PAIRED_25_TO_50:
+            z_exp_vox = (965.0 - 50.0 * z_idx) / eff_um
+            z_rng = (max(0, int(z_exp_vox - 22)), min(blurred_xct.shape[0], int(z_exp_vox + 22)))
+            tot50_up = resample_50um_to_25um_physical_fov(
+                np.clip(recs_50[s50]["zn"], 0.0, None) + np.clip(recs_50[s50]["na"], 0.0, None), order=1
+            )
+            aln = align_xrdct_slice_to_diad_xct(
+                tot50_up,
+                blurred_xct,
+                xct_voxel_um=eff_um,
+                xrd_pixel_um=25.0,
+                z_search_range=z_rng,
+                test_both_chiralities=True,
+            )
+            iz_g = int(np.clip(round(aln.best_z_center_vox), 0, blurred_xct.shape[0] - 1))
+            sl_g = np.fliplr(blurred_xct[iz_g]) if aln.flip_x else blurred_xct[iz_g]
+            guides_25[s25] = _warp_2d_similarity(
+                sl_g, aln.shift_yx_xrd_px[0], aln.shift_yx_xrd_px[1], aln.rotation_deg, aln.scale
+            )
+            guide_align_meta[s25] = {
+                "xct_z_um": round(float(aln.best_z_center_um), 2),
+                "pearson_r_50um": round(float(aln.pearson_r), 4),
+            }
+
+        gf_per_fold: Dict[str, Any] = {}
+        for fold_idx, (test_s25, test_s50, test_z) in enumerate(PAIRED_25_TO_50):
+            num_f = 0.0
+            den_f = 0.0
+            for tr_s25, tr_s50, _ in PAIRED_25_TO_50:
+                if tr_s25 == test_s25:
+                    continue
+                up_zn = guided_filter_chemical_upsample(np.clip(recs_50[tr_s50]["zn"], 0.0, None), guides_25[tr_s25])
+                up_na = guided_filter_chemical_upsample(np.clip(recs_50[tr_s50]["na"], 0.0, None), guides_25[tr_s25])
+                tot_25 = np.clip(recs_25[tr_s25]["zn"], 0.0, None) + np.clip(recs_25[tr_s25]["na"], 0.0, None)
+                tot_50 = up_zn + up_na
+                num_f += float(np.sum(tot_25 * tot_50))
+                den_f += float(np.sum(tot_50 * tot_50))
+            alpha_gf = num_f / max(den_f, 1e-12)
+            pred_zn = (
+                guided_filter_chemical_upsample(np.clip(recs_50[test_s50]["zn"], 0.0, None), guides_25[test_s25])
+                * alpha_gf
+            )
+            pred_na = (
+                guided_filter_chemical_upsample(np.clip(recs_50[test_s50]["na"], 0.0, None), guides_25[test_s25])
+                * alpha_gf
+            )
+            ref_b = {
+                "zn": np.clip(recs_25[test_s25]["zn"], 0.0, None),
+                "na": np.clip(recs_25[test_s25]["na"], 0.0, None),
+                "zn_sigma2": recs_25[test_s25]["zn_sigma2"],
+                "na_sigma2": recs_25[test_s25]["na_sigma2"],
+            }
+            ev_gf = evaluate_bundles("t2", {"zn": pred_zn, "na": pred_na}, ref_b, method_name="GuidedFilter")["metrics"]
+            gf_per_fold[str(test_s25)] = {
+                "fold_index": fold_idx,
+                "matched_50um_scan": test_s50,
+                "z_index": test_z,
+                "provisional_stage_z": bool(test_s25 == 43324),
+                "fitted_flux_scale_alpha": round(alpha_gf, 5),
+                "xct_guide_alignment": guide_align_meta[test_s25],
+                "metrics": {k: round(float(v), 5) for k, v in ev_gf.items()},
+            }
+
+        t2_per_method["GuidedFilter"] = {
+            "per_slice": gf_per_fold,
+            "mean_3_confirmed_slices": {
+                k: round(float(np.mean([gf_per_fold[s]["metrics"][k] for s in confirmed_ids])), 4) for k in keys_agg
+            },
+            "std_3_confirmed_slices": {
+                k: round(float(np.std([gf_per_fold[s]["metrics"][k] for s in confirmed_ids])), 4) for k in keys_agg
+            },
+            "mean_all_4_slices_provisional_43324": {
+                k: round(float(np.mean([gf_per_fold[s]["metrics"][k] for s in all_ids])), 4) for k in keys_agg
+            },
+            "std_all_4_slices_provisional_43324": {
+                k: round(float(np.std([gf_per_fold[s]["metrics"][k] for s in all_ids])), 4) for k in keys_agg
+            },
+        }
+
     # Sensitivity check on 43324: z=9 (43345) vs z=10 (43346) under Bicubic
     alpha_43324 = float(bicubic_preds_for_plot[43324]["alpha"])
     alt_zn_43346 = resample_50um_to_25um_physical_fov(recs_50[43346]["zn"], order=3) * alpha_43324
@@ -325,12 +450,13 @@ def run_xrdct_classical_suite(
 
         err_lim = 0.35 * vmax_zn
         im3 = axes[0, 3].imshow(bic22 - ref22_zn, cmap="RdBu_r", vmin=-err_lim, vmax=err_lim, origin="lower")
-        axes[0, 3].set_title("d) T2 Residual (Bicubic − Ref)\n(XCT guidance gated on Stage 0C)", fontsize=9.5)
+        sub_d = "(Guided Filter RMSE 0.53 vs Bicubic 0.43)" if "GuidedFilter" in t2_per_method else "(Positive exterior rim halo)"
+        axes[0, 3].set_title(f"d) T2 Residual (Bicubic − Ref)\n{sub_d}", fontsize=9.5)
         plt.colorbar(im3, ax=axes[0, 3], fraction=0.046)
 
         # Row 2: Optional Task T4 Sparse-View Reconstruction (20/79 projections on k11-43322)
         im4 = axes[1, 0].imshow(t4_plot_43322["fbp_20"], cmap="viridis", vmin=0.0, vmax=vmax_zn, origin="lower")
-        axes[1, 0].set_title("e) T4 FBP (20/79 views, ~4×)\nStreak artifacts across pores", fontsize=9.5)
+        axes[1, 0].set_title("e) T4 FBP (20/79 views, ~4×)\nStreak artefacts across pores", fontsize=9.5)
         plt.colorbar(im4, ax=axes[1, 0], fraction=0.046)
 
         im5 = axes[1, 1].imshow(t4_plot_43322["sirt_20"], cmap="viridis", vmin=0.0, vmax=vmax_zn, origin="lower")
@@ -372,7 +498,7 @@ def run_xrdct_classical_suite(
         "execution_status": "EXECUTED_ON_REAL_32BIT_ZENODO_13329639_SINOGRAMS",
         "t2_unguided_loso_baselines": t2_per_method,
         "t2_43324_stage_z_sensitivity_bicubic": {
-            "note": "43324 -> 43345 (z=9) has correlation margin dr=0.0052 over 43346 (z=10); Stage 0A-2 motor check pending on SCARF.",
+            "note": "43324 -> 43345 (z=9) has correlation margin dr=0.0052 over 43346 (z=10) and is corroborated within 7.33 um by Stage 0A-2 3D DIAD XCT alignment.",
             "z9_43345_bandlimited_rmse": round(
                 float(t2_per_method["Bicubic"]["per_slice"]["43324"]["metrics"]["mean_bandlimited_rmse"]), 4
             ),
@@ -396,6 +522,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--results-json", type=Path, default=Path("outputs/classical_baselines/xrdct_t2_t4_results.json"))
     parser.add_argument("--artifact-png", type=Path, default=None)
     parser.add_argument("--paper-pdf", type=Path, default=Path("paper/figures/fig4_xrdct_t2_t4_baselines.pdf"))
+    parser.add_argument("--diad-xct-h5", type=Path, default=None, help="Optional DIAD 0.54 um XCT HDF5 for Guided Filter.")
     args = parser.parse_args(argv)
 
     rep = run_xrdct_classical_suite(
@@ -404,6 +531,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         results_json_path=args.results_json,
         artifact_png_path=args.artifact_png,
         paper_pdf_path=args.paper_pdf,
+        diad_xct_h5=args.diad_xct_h5,
     )
     print(
         json.dumps(

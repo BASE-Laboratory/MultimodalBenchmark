@@ -1,0 +1,209 @@
+stage0c_status: T2_DEGRADED_OR_RESTRICTED
+pellet_vs_fiducial_slip_um: 117.1225
+pellet_moved_inside_capillary: true
+max_octant_drift_um: 41.1069
+phase_cnr_zn_vs_na: null
+t2_cross_beamline_sr_enabled: false
+t4b_direct_xct_phase_seg_feasible: null
+global_pellet_transform:
+  matrix_3x3:
+  - - -0.8537606295713231
+    - -0.4619151022785495
+    - 0.17805738999836854
+  - - 0.47928113963966895
+    - -0.860121533659555
+    - 0.06676634611008121
+  - - 0.12393379293693113
+    - 0.14423104407230833
+    - 0.9684085033425377
+  translation_xyz_um:
+  - 75.75939054466804
+  - -20.4936189252908
+  - 6.16847411804925
+  center_xyz_um:
+  - 539.46
+  - 539.46
+  - 581.58
+  scale: 0.9869028363785648
+  versor_xyzw:
+  - 0.07934905540348912
+  - 0.05544017358666076
+  - 0.9640911887624084
+  - 0.24730203054148436
+fiducial_transform:
+  matrix_3x3:
+  - - -0.889999988830913
+    - -0.4909621175032834
+    - 0.026092697870152344
+  - - 0.4908765672577761
+    - -0.8903739231275015
+    - -0.009954022113718564
+  - - 0.027655477263516564
+    - 0.003884072052700526
+    - 1.0163880648581487
+  translation_xyz_um:
+  - -12.995958599744919
+  - -6.218320468258125
+  - 82.1482449232939
+  center_xyz_um:
+  - 539.46
+  - 539.46
+  - 581.58
+  scale: 1.0167716606123893
+  versor_xyzw:
+  - 0.013647660821982842
+  - -0.0015412731582631024
+  - 0.9683270824994079
+  - 0.2493070940212587
+certified_octants: []
+rejected_octants:
+- octant_zyx_index:
+  - 0
+  - 0
+  - 0
+  bbox_zyx:
+  - 0
+  - 180
+  - 0
+  - 167
+  - 0
+  - 167
+  solid_voxels: 759607
+  local_vs_global_disp_um: 22.559984875585343
+  local_scale: 1.0
+  certified: false
+- octant_zyx_index:
+  - 0
+  - 0
+  - 1
+  bbox_zyx:
+  - 0
+  - 180
+  - 0
+  - 167
+  - 167
+  - 334
+  solid_voxels: 179109
+  local_vs_global_disp_um: 16.23571013388251
+  local_scale: 1.0
+  certified: false
+- octant_zyx_index:
+  - 0
+  - 1
+  - 0
+  bbox_zyx:
+  - 0
+  - 180
+  - 167
+  - 334
+  - 0
+  - 167
+  solid_voxels: 798991
+  local_vs_global_disp_um: 41.106923546721866
+  local_scale: 1.0
+  certified: false
+- octant_zyx_index:
+  - 0
+  - 1
+  - 1
+  bbox_zyx:
+  - 0
+  - 180
+  - 167
+  - 334
+  - 167
+  - 334
+  solid_voxels: 750166
+  local_vs_global_disp_um: 14.64853105737882
+  local_scale: 1.0
+  certified: false
+- octant_zyx_index:
+  - 1
+  - 0
+  - 0
+  bbox_zyx:
+  - 180
+  - 360
+  - 0
+  - 167
+  - 0
+  - 167
+  solid_voxels: 193677
+  local_vs_global_disp_um: 17.056848608364977
+  local_scale: 1.0
+  certified: false
+- octant_zyx_index:
+  - 1
+  - 0
+  - 1
+  bbox_zyx:
+  - 180
+  - 360
+  - 0
+  - 167
+  - 167
+  - 334
+  solid_voxels: 199387
+  local_vs_global_disp_um: 6.698532580137557
+  local_scale: 1.0
+  certified: false
+- octant_zyx_index:
+  - 1
+  - 1
+  - 0
+  bbox_zyx:
+  - 180
+  - 360
+  - 167
+  - 334
+  - 0
+  - 167
+  solid_voxels: 412338
+  local_vs_global_disp_um: 30.09060308491618
+  local_scale: 1.0
+  certified: false
+- octant_zyx_index:
+  - 1
+  - 1
+  - 1
+  bbox_zyx:
+  - 180
+  - 360
+  - 167
+  - 334
+  - 167
+  - 334
+  solid_voxels: 1194059
+  local_vs_global_disp_um: 19.253200671642908
+  local_scale: 1.0
+  certified: false
+provenance:
+  i13_h5: data/cache/zenodo_streamed/169067_stride2_capillary_float32.h5
+  i13_dataset: volume
+  i13_full_shape_zyx:
+  - 760
+  - 380
+  - 380
+  i13_stride: 1
+  effective_i13_voxel_um: 3.25
+  diad_h5: data/cache/zenodo_streamed/k11-43334_stride6_float32.h5
+  diad_dataset: volume
+  diad_full_shape_zyx:
+  - 360
+  - 334
+  - 334
+  diad_stride: 1
+  effective_diad_voxel_um: 3.24
+  diad_astra_flip_x_detected: false
+  coarse_3d_fft_ncc_peak: 0.4443
+  i13_overlap_center_sub_zyx:
+  - 376
+  - 212
+  - 208
+  i13_crop_bounds_sub_zyx:
+  - 179
+  - 573
+  - 44
+  - 380
+  - 36
+  - 380
