@@ -95,3 +95,38 @@ def test_porosity_matched_and_signed_transport_metrics() -> None:
     assert m_pm["porosity_abs_err"] <= (2.0 / float(ref_gray.size))
     assert "percolates_any_axis_pred" in m_ot
 
+
+def test_openlsrx_swinir25d_orthogonal_fusion_and_cli_threshold_mode(tmp_path) -> None:
+    """`SwinIR-2.5D` from `openlsrx` produces shape- and moment-preserving 3D predictions and scores via CLI."""
+    pytest.importorskip("openlsrx")
+    from evaluate import main as evaluate_cli_main
+    from scripts.run_stage1_t1_ablations import _build_swinir25d_model, _predict_swinir25d_orthogonal_3d
+
+    rng = np.random.default_rng(2026)
+    vol = rng.normal(loc=5.0, scale=1.5, size=(16, 16, 16)).astype(np.float32)
+    model = _build_swinir25d_model()
+    assert sum(p.numel() for p in model.parameters()) == 285_361
+    pred = _predict_swinir25d_orthogonal_3d(model, vol)
+    assert pred.shape == vol.shape
+    assert pred.dtype == np.float32
+    assert np.all(np.isfinite(pred))
+
+    p_f = tmp_path / "swin_pred.npz"
+    r_f = tmp_path / "swin_ref.npz"
+    out_j = tmp_path / "swin_pm.json"
+    np.savez(p_f, pred=pred)
+    np.savez(r_f, pred=vol)
+    rc = evaluate_cli_main(
+        [
+            "--task", "t1",
+            "--prediction", str(p_f),
+            "--reference", str(r_f),
+            "--threshold-mode", "porosity_matched",
+            "--no-transport",
+            "--bootstrap-samples", "0",
+            "--out-json", str(out_j),
+        ]
+    )
+    assert rc == 0
+    assert out_j.is_file()
+

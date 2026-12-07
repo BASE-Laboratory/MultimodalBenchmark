@@ -63,6 +63,9 @@ notebooks = [
 ml = [
   "torch>=2.1",
 ]
+openlsrx = [
+  "openlsrx @ git+https://github.com/BASE-Laboratory/OpenLSR-X.git@main",
+]
 dev = [
   "pytest>=7.4",
   "SimpleITK>=2.3",

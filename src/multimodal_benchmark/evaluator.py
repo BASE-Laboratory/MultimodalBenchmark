@@ -340,6 +340,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     )
     parser.set_defaults(with_mechanics=False)
     parser.add_argument("--threshold-sensitivity", action="store_true", help="Report +/-5%% OpenImpala threshold sensitivity")
+    parser.add_argument(
+        "--threshold-mode",
+        choices=["fixed", "porosity_matched", "per_volume_otsu"],
+        default="fixed",
+        help="Segmentation protocol for Task T1 OpenImpala transport evaluation (default: fixed)",
+    )
     parser.add_argument("--bootstrap-samples", type=int, default=200, help="Bootstrap resamples for 95%% CIs")
     parser.add_argument("--out-json", type=Path, default=None, help="Optional JSON output path")
     parser.add_argument("--markdown", action="store_true", help="Print Markdown leaderboard table")
@@ -357,6 +363,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         with_mechanics=bool(args.with_mechanics),
         report_threshold_sensitivity=args.threshold_sensitivity,
         bootstrap_samples=args.bootstrap_samples,
+        threshold_mode=args.threshold_mode,
     )
 
     if args.out_json is not None:
