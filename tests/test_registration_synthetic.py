@@ -266,3 +266,66 @@ def test_savu_hdf5_cli_entrypoints_for_scarf_and_hamilton(tmp_path: Path) -> Non
     )
     assert rc_c == 0 and out_yaml.exists() and qc_png.exists()
 
+
+def test_cross_beamline_turnkey_direct_cli_and_masked_refinement(tmp_path: Path) -> None:
+    """Verify direct `python registration/cross_beamline_audit.py`, pre-strided HDF5 auto-detection, and masked refinement."""
+    import subprocess
+    import sys
+
+    import h5py
+    import yaml
+
+    from registration.cross_beamline_audit import _resolve_h5_voxel_and_stride, main as stage0c_main
+
+    repo_root = Path(__file__).resolve().parents[1]
+    script_path = repo_root / "registration" / "cross_beamline_audit.py"
+    direct_help = subprocess.run([sys.executable, str(script_path), "--help"], capture_output=True, text=True)
+    assert direct_help.returncode == 0, direct_help.stderr
+    assert "--stream-zenodo" in direct_help.stdout
+    assert "--masked-pellet-refinement" in direct_help.stdout
+
+    zz, yy, xx = np.indices((28, 32, 32), dtype=np.float32)
+    pel = (14.0 * np.exp(-0.5 * ((zz - 14) ** 2 + (yy - 16) ** 2 + (xx - 17) ** 2) / 20.0)).astype(np.float32)
+    pores = (3.5 * np.sin(zz * 1.2) * np.cos(xx * 1.1) * (pel > 3.5)).astype(np.float32)
+    fid = (20.0 * (((zz - 8) ** 2 + (yy - 8) ** 2 + (xx - 8) ** 2) <= 16.0)).astype(np.float32)
+    vol_zyx = (40.0 + pel + pores + fid).astype(np.float32)
+
+    i13_cached = tmp_path / "169067_cached.h5"
+    diad_cached = tmp_path / "k11_43334_cached.h5"
+    for p, vox in ((i13_cached, 3.25), (diad_cached, 3.24)):
+        with h5py.File(p, "w") as f:
+            f.create_dataset("volume", data=vol_zyx)
+            f.attrs["effective_voxel_size_um"] = vox
+            f.attrs["stream_complete"] = True
+
+    assert _resolve_h5_voxel_and_stride(i13_cached, None, None, 1.625, 2) == (3.25, 1)
+    assert _resolve_h5_voxel_and_stride(diad_cached, None, None, 0.54, 6) == (3.24, 1)
+
+    out_yaml = tmp_path / "masked_diag.yaml"
+    qc_png = tmp_path / "masked_qc.png"
+    ortho_png = tmp_path / "masked_ortho_qc.png"
+    rc = stage0c_main(
+        [
+            "--i13-h5",
+            str(i13_cached),
+            "--diad-h5",
+            str(diad_cached),
+            "--masked-pellet-refinement",
+            "--out-yaml",
+            str(out_yaml),
+            "--qc-png",
+            str(qc_png),
+            "--qc-ortho-png",
+            str(ortho_png),
+        ]
+    )
+    assert rc == 0
+    assert out_yaml.exists() and qc_png.exists() and ortho_png.exists()
+    saved = yaml.safe_load(out_yaml.read_text())
+    assert saved["provenance"]["i13_stride"] == 1
+    assert saved["provenance"]["diad_stride"] == 1
+    assert abs(saved["provenance"]["effective_i13_voxel_um"] - 3.25) < 1e-5
+    assert abs(saved["provenance"]["effective_diad_voxel_um"] - 3.24) < 1e-5
+    assert saved["provenance"]["masked_pellet_refinement"] is True
+
+

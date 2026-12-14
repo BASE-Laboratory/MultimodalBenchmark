@@ -4,22 +4,38 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+import h5py
 import numpy as np
 import yaml
-from scipy.ndimage import binary_dilation, binary_erosion, gaussian_filter
+from scipy.ndimage import binary_dilation, binary_erosion, binary_fill_holes, gaussian_filter
 from scipy.signal import fftconvolve
 
-from .diad_correlative import read_savu_or_zyx_slab
-from .i13_ladder import (
-    LadderRegistrationResult,
-    SimilarityTransform3D,
-    register_3d_similarity,
-    resample_moving_to_fixed_zyx,
-)
+if __package__ in (None, ""):
+    _REPO_ROOT = Path(__file__).resolve().parents[1]
+    if str(_REPO_ROOT) not in sys.path:
+        sys.path.insert(0, str(_REPO_ROOT))
+    from registration.diad_correlative import read_savu_or_zyx_slab
+    from registration.i13_ladder import (
+        LadderRegistrationResult,
+        SimilarityTransform3D,
+        numpy_zyx_to_sitk,
+        register_3d_similarity,
+        resample_moving_to_fixed_zyx,
+    )
+else:
+    from .diad_correlative import read_savu_or_zyx_slab
+    from .i13_ladder import (
+        LadderRegistrationResult,
+        SimilarityTransform3D,
+        numpy_zyx_to_sitk,
+        register_3d_similarity,
+        resample_moving_to_fixed_zyx,
+    )
 
 
 @dataclass(frozen=True)
@@ -169,6 +185,140 @@ def save_checkerboard_qc_png(
     plt.close(fig)
 
 
+def save_orthogonal_checkerboard_qc_png(
+    fixed_zyx: np.ndarray,
+    aligned_moving_zyx: np.ndarray,
+    out_path: Path | str,
+    tile_px: int = 16,
+) -> None:
+    """Render a 2x3 orthogonal (mid-XY horizontal + mid-XZ vertical) checkerboard & signed-residual QC figure."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    def _norm01(arr: np.ndarray) -> np.ndarray:
+        lo, hi = np.percentile(arr, [2.0, 98.0])
+        return np.clip((arr - lo) / (hi - lo + 1e-12), 0.0, 1.0)
+
+    mid_z = fixed_zyx.shape[0] // 2
+    mid_y = fixed_zyx.shape[1] // 2
+    planes = [
+        ("Mid-XY Slice", fixed_zyx[mid_z], aligned_moving_zyx[mid_z]),
+        ("Mid-XZ Vertical Slice", fixed_zyx[:, mid_y, :], aligned_moving_zyx[:, mid_y, :]),
+    ]
+
+    fig, axes = plt.subplots(2, 3, figsize=(11.5, 7.2), constrained_layout=True)
+    for row_idx, (plane_label, f_sl, m_sl) in enumerate(planes):
+        f01 = _norm01(f_sl)
+        m01 = _norm01(m_sl)
+        ny, nx = f01.shape
+        yy, xx = np.indices((ny, nx))
+        grid = ((yy // tile_px) + (xx // tile_px)) % 2 == 0
+        checker = np.where(grid, f01, m01)
+
+        axes[row_idx, 0].imshow(f01, cmap="gray")
+        axes[row_idx, 0].set_title(f"{plane_label}: Fixed (DIAD)")
+        axes[row_idx, 1].imshow(checker, cmap="gray")
+        axes[row_idx, 1].set_title(f"{plane_label}: Checkerboard")
+        im = axes[row_idx, 2].imshow(f01 - m01, cmap="coolwarm", vmin=-0.5, vmax=0.5)
+        axes[row_idx, 2].set_title(f"{plane_label}: Signed Residual")
+        fig.colorbar(im, ax=axes[row_idx, 2], fraction=0.046)
+        for col_idx in range(3):
+            axes[row_idx, col_idx].axis("off")
+
+    Path(out_path).parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=150)
+    plt.close(fig)
+
+
+def _refine_pellet_similarity_moving_fiducials_masked(
+    diad_zyx: np.ndarray,
+    i13_zyx: np.ndarray,
+    diad_spacing_zyx_um: Tuple[float, float, float],
+    i13_spacing_zyx_um: Tuple[float, float, float],
+    diad_fiducial_mask_zyx: np.ndarray,
+    diad_pellet_mask_zyx: np.ndarray,
+    init_pellet_tx: SimilarityTransform3D,
+    fiducial_tx: SimilarityTransform3D,
+) -> Tuple[SimilarityTransform3D, np.ndarray, np.ndarray]:
+    """Warm-started 7-DOF pellet refinement masking out exterior capillary walls, ruby sphere, and loose NIST beads in both volumes."""
+    if __package__ in (None, ""):
+        from registration.i13_ladder import _require_sitk
+    else:
+        from .i13_ladder import _require_sitk
+
+    sitk = _require_sitk()
+    i13_fid_direct, _ = auto_segment_fiducial_and_pellet_masks(
+        i13_zyx, voxel_um=float(i13_spacing_zyx_um[0])
+    )
+    inv_fid_bc = fiducial_tx.to_basecoat(from_space="fixed", to_space="moving").inverse()
+    i13_fid_mapped = (
+        resample_moving_to_fixed_zyx(
+            (diad_fiducial_mask_zyx > 0).astype(np.float32),
+            diad_spacing_zyx_um,
+            i13_zyx.shape,
+            i13_spacing_zyx_um,
+            inv_fid_bc,
+            interpolator="nearest",
+        )
+        > 0.5
+    )
+    i13_fid_union = (i13_fid_direct > 0) | i13_fid_mapped
+    i13_non_fid_mask = (~binary_dilation(i13_fid_union, iterations=2)).astype(np.uint8)
+    if int(np.count_nonzero(i13_non_fid_mask)) < 64:
+        i13_non_fid_mask = np.ones_like(i13_zyx, dtype=np.uint8)
+
+    filled_pel = np.array([binary_fill_holes(sl) for sl in (diad_pellet_mask_zyx > 0)], dtype=bool)
+    d_pel_full = (
+        binary_dilation(filled_pel, iterations=3) & (~binary_dilation(diad_fiducial_mask_zyx > 0, iterations=2))
+    ).astype(np.uint8)
+    if int(np.count_nonzero(d_pel_full)) < 64:
+        d_pel_full = (diad_pellet_mask_zyx > 0).astype(np.uint8)
+
+    d_sm = gaussian_filter(diad_zyx.astype(np.float32), sigma=1.2)
+    i_sm = match_histograms_masked(
+        gaussian_filter(i13_zyx.astype(np.float32), sigma=1.2),
+        d_sm,
+        source_mask=i13_non_fid_mask,
+        reference_mask=d_pel_full,
+    )
+
+    fix_img = numpy_zyx_to_sitk(d_sm, diad_spacing_zyx_um)
+    mov_img = numpy_zyx_to_sitk(i_sm, i13_spacing_zyx_um)
+    reg = sitk.ImageRegistrationMethod()
+    reg.SetMetricAsMattesMutualInformation(numberOfHistogramBins=32)
+    m_fix = sitk.GetImageFromArray(d_pel_full)
+    m_fix.CopyInformation(fix_img)
+    reg.SetMetricFixedMask(m_fix)
+    m_mov = sitk.GetImageFromArray(i13_non_fid_mask)
+    m_mov.CopyInformation(mov_img)
+    reg.SetMetricMovingMask(m_mov)
+
+    active = max(1, int(np.count_nonzero(d_pel_full > 0)))
+    eff_pct = min(0.25, max(0.01, 60_000.0 / float(active)))
+    reg.SetMetricSamplingStrategy(reg.REGULAR)
+    reg.SetMetricSamplingPercentage(eff_pct, seed=42)
+    reg.SetInterpolator(sitk.sitkLinear)
+    reg.SetOptimizerAsRegularStepGradientDescent(
+        learningRate=max(1.0, float(diad_spacing_zyx_um[0]) * 0.75),
+        minStep=1e-4,
+        numberOfIterations=200,
+        relaxationFactor=0.5,
+        gradientMagnitudeTolerance=1e-6,
+    )
+    reg.SetOptimizerScalesFromPhysicalShift()
+    min_dim = min(min(diad_zyx.shape), min(i13_zyx.shape))
+    shrinks = [sh for sh in (2, 1) if min_dim // sh >= 8] or [1]
+    sigmas = [1.0, 0.0][-len(shrinks) :]
+    reg.SetShrinkFactorsPerLevel(shrinks)
+    reg.SetSmoothingSigmasPerLevel(sigmas)
+    reg.SmoothingSigmasAreSpecifiedInPhysicalUnitsOff()
+    reg.SetInitialTransform(init_pellet_tx.to_sitk(), inPlace=False)
+    refined_tx = SimilarityTransform3D.from_sitk(reg.Execute(fix_img, mov_img))
+    return refined_tx, i13_non_fid_mask, d_pel_full
+
+
 def run_stage0c_pellet_vs_fiducial_audit(
     diad_zyx: np.ndarray,
     i13_zyx: np.ndarray,
@@ -182,12 +332,14 @@ def run_stage0c_pellet_vs_fiducial_audit(
     zn_mask_zyx: Optional[np.ndarray] = None,
     na_mask_zyx: Optional[np.ndarray] = None,
     qc_png_path: Optional[Path | str] = None,
+    masked_pellet_refinement: bool = False,
+    qc_ortho_png_path: Optional[Path | str] = None,
 ) -> Stage0CAuditReport:
     """Execute the Stage 0C cross-beamline diagnostic protocol:
 
     1. Histogram-match moving I13-2 volume to fixed DIAD volume.
     2. Fit 7-DOF similarity transform on fiducials (capillary wall + ruby/NIST spheres).
-    3. Fit independent 7-DOF similarity transform on masked Zn-13X pellet.
+    3. Fit independent 7-DOF similarity transform on masked Zn-13X pellet (with optional moving-fiducial exclusion).
     4. Compare pellet vs fiducial transforms at pellet coordinates to detect intra-capillary slip.
     5. Partition pellet into 2x2x2 octants and fit local rigid refinements to detect non-rigid swelling/settling.
     """
@@ -215,6 +367,36 @@ def run_stage0c_pellet_vs_fiducial_audit(
         search_z_azimuth=True,
     )
 
+    pellet_tx = pel_res.transform
+    moving_non_fid_in_pellet_frame: Optional[np.ndarray] = None
+    octant_fixed_vol = diad_zyx
+    if masked_pellet_refinement:
+        pellet_tx, i13_non_fid_mask, d_pel_full = _refine_pellet_similarity_moving_fiducials_masked(
+            diad_zyx=diad_zyx,
+            i13_zyx=i13_zyx,
+            diad_spacing_zyx_um=diad_spacing_zyx_um,
+            i13_spacing_zyx_um=i13_spacing_zyx_um,
+            diad_fiducial_mask_zyx=diad_fiducial_mask_zyx,
+            diad_pellet_mask_zyx=diad_pellet_mask_zyx,
+            init_pellet_tx=pellet_tx,
+            fiducial_tx=fid_res.transform,
+        )
+        i13_matched = match_histograms_masked(
+            i13_zyx, diad_zyx, source_mask=i13_non_fid_mask, reference_mask=d_pel_full
+        )
+        moving_non_fid_in_pellet_frame = (
+            resample_moving_to_fixed_zyx(
+                moving_zyx=i13_non_fid_mask.astype(np.float32),
+                moving_spacing_zyx_um=i13_spacing_zyx_um,
+                fixed_shape_zyx=diad_zyx.shape,
+                fixed_spacing_zyx_um=diad_spacing_zyx_um,
+                transform=pellet_tx,
+                interpolator="nearest",
+            )
+            > 0.5
+        ).astype(np.uint8)
+        octant_fixed_vol = gaussian_filter(diad_zyx.astype(np.float32), sigma=1.0)
+
     # Sample physical coordinates inside pellet mask to measure fiducial-vs-pellet displacement
     zz, yy, xx = np.where(diad_pellet_mask_zyx > 0)
     if zz.size == 0:
@@ -223,7 +405,7 @@ def run_stage0c_pellet_vs_fiducial_audit(
     sz, sy, sx = diad_spacing_zyx_um
     pel_pts_xyz_um = np.column_stack([xx[::step] * sx, yy[::step] * sy, zz[::step] * sz])
 
-    slip_um = _mean_transform_displacement_um(fid_res.transform, pel_res.transform, pel_pts_xyz_um)
+    slip_um = _mean_transform_displacement_um(fid_res.transform, pellet_tx, pel_pts_xyz_um)
     pellet_slipped = bool(slip_um > slip_threshold_um)
 
     # Resample I13-2 using global pellet transform first so octant residuals directly measure local drift!
@@ -232,12 +414,19 @@ def run_stage0c_pellet_vs_fiducial_audit(
         moving_spacing_zyx_um=i13_spacing_zyx_um,
         fixed_shape_zyx=diad_zyx.shape,
         fixed_spacing_zyx_um=diad_spacing_zyx_um,
-        transform=pel_res.transform,
+        transform=pellet_tx,
+    )
+    octant_moving_vol = (
+        gaussian_filter(i13_in_diad_pellet_frame.astype(np.float32), sigma=1.0)
+        if masked_pellet_refinement
+        else i13_in_diad_pellet_frame
     )
 
     if qc_png_path is not None:
         mid_z = diad_zyx.shape[0] // 2
         save_checkerboard_qc_png(diad_zyx[mid_z], i13_in_diad_pellet_frame[mid_z], qc_png_path)
+    if qc_ortho_png_path is not None:
+        save_orthogonal_checkerboard_qc_png(diad_zyx, i13_in_diad_pellet_frame, qc_ortho_png_path)
 
     nz, ny, nx = diad_zyx.shape
     z_splits = [0, nz // 2, nz]
@@ -256,8 +445,13 @@ def run_stage0c_pellet_vs_fiducial_audit(
                 if n_vox < min_octant_voxels:
                     continue
 
-                sub_fix = diad_zyx[z0:z1, y0:y1, x0:x1]
-                sub_mov = i13_in_diad_pellet_frame[z0:z1, y0:y1, x0:x1]
+                sub_fix = octant_fixed_vol[z0:z1, y0:y1, x0:x1]
+                sub_mov = octant_moving_vol[z0:z1, y0:y1, x0:x1]
+                sub_mov_mask = (
+                    moving_non_fid_in_pellet_frame[z0:z1, y0:y1, x0:x1]
+                    if moving_non_fid_in_pellet_frame is not None
+                    else None
+                )
                 origin_um = (z0 * sz, y0 * sy, x0 * sx)
 
                 local_res = register_3d_similarity(
@@ -266,6 +460,7 @@ def run_stage0c_pellet_vs_fiducial_audit(
                     fixed_spacing_zyx_um=diad_spacing_zyx_um,
                     moving_spacing_zyx_um=diad_spacing_zyx_um,
                     fixed_mask_zyx=sub_mask,
+                    moving_mask_zyx=sub_mov_mask,
                     fixed_origin_zyx_um=origin_um,
                     moving_origin_zyx_um=origin_um,
                     metric="mattes_mi",
@@ -312,7 +507,7 @@ def run_stage0c_pellet_vs_fiducial_audit(
     return Stage0CAuditReport(
         status=status,
         fiducial_transform=fid_res.transform,
-        pellet_transform=pel_res.transform,
+        pellet_transform=pellet_tx,
         pellet_vs_fiducial_slip_um=slip_um,
         pellet_moved_inside_capillary=pellet_slipped,
         max_octant_drift_um=max_drift,
@@ -449,27 +644,109 @@ def _locate_best_3d_overlap_and_chirality(
     return best[1], best[2], best[0]
 
 
+_ZENODO_I13_169067_URL = "https://zenodo.org/records/13327651/files/tomo_p4_tomopy_recon.h5?download=1"
+_ZENODO_I13_169067_DATASET = "4-TomopyRecon-tomo/data"
+_ZENODO_DIAD_43334_URL = "https://zenodo.org/records/13349402/files/tomo_p4_astra_recon_gpu.h5?download=1"
+_ZENODO_DIAD_43334_DATASET = "4-AstraReconGpu-tomo/data"
+
+
+def _resolve_h5_voxel_and_stride(
+    h5_path: Path,
+    voxel_um: Optional[float],
+    stride: Optional[int],
+    raw_default_voxel_um: float,
+    raw_default_stride: int,
+) -> Tuple[float, int]:
+    """Auto-detect pre-strided Zenodo cache attributes (`effective_voxel_size_um`) to prevent silent double-striding."""
+    cached_eff_vox: Optional[float] = None
+    if Path(h5_path).is_file():
+        with h5py.File(h5_path, "r") as fh:
+            if "effective_voxel_size_um" in fh.attrs:
+                cached_eff_vox = float(fh.attrs["effective_voxel_size_um"])
+            elif "provenance_json" in fh.attrs:
+                prov = json.loads(str(fh.attrs["provenance_json"]))
+                if "effective_voxel_size_um" in prov:
+                    cached_eff_vox = float(prov["effective_voxel_size_um"])
+
+    if cached_eff_vox is not None:
+        resolved_vox = cached_eff_vox if voxel_um is None else float(voxel_um)
+        resolved_stride = 1 if stride is None else int(stride)
+    else:
+        resolved_vox = float(raw_default_voxel_um) if voxel_um is None else float(voxel_um)
+        resolved_stride = int(raw_default_stride) if stride is None else int(stride)
+    return resolved_vox, resolved_stride
+
+
+def _ensure_zenodo_stage0c_caches(
+    cache_dir: Path,
+    i13_h5: Optional[Path] = None,
+    diad_h5: Optional[Path] = None,
+    min_interval_sec: float = 0.50,
+) -> Tuple[Path, Path]:
+    """Stream or reuse cached strided 32-bit I13-2 `169067` and DIAD `k11-43334` sub-volumes from public Zenodo."""
+    if __package__ in (None, ""):
+        from registration._zenodo_savu_stream import stream_zenodo_savu_subvolume_to_h5
+    else:
+        from ._zenodo_savu_stream import stream_zenodo_savu_subvolume_to_h5
+
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    diad_target = diad_h5 if diad_h5 is not None else (cache_dir / "k11-43334_stride6_float32.h5")
+    i13_target = i13_h5 if i13_h5 is not None else (cache_dir / "169067_stride2_capillary_float32.h5")
+
+    stream_zenodo_savu_subvolume_to_h5(
+        _ZENODO_DIAD_43334_URL,
+        _ZENODO_DIAD_43334_DATASET,
+        diad_target,
+        y_range=(280, 2280),
+        x_range=(280, 2280),
+        stride=6,
+        nominal_voxel_um=0.5400,
+        min_interval_sec=min_interval_sec,
+    )
+    stream_zenodo_savu_subvolume_to_h5(
+        _ZENODO_I13_169067_URL,
+        _ZENODO_I13_169067_DATASET,
+        i13_target,
+        z_range=(480, 2000),
+        y_range=(890, 1650),
+        x_range=(790, 1550),
+        stride=2,
+        nominal_voxel_um=1.6250,
+        min_interval_sec=min_interval_sec,
+    )
+    return i13_target, diad_target
+
+
 def run_cross_beamline_cli_audit(
     i13_h5: Path,
     diad_h5: Path,
     out_yaml: Path,
     qc_png: Optional[Path] = None,
-    i13_voxel_um: float = 1.625,
-    diad_voxel_um: float = 0.54,
-    i13_stride: int = 2,
-    diad_stride: int = 6,
+    i13_voxel_um: Optional[float] = None,
+    diad_voxel_um: Optional[float] = None,
+    i13_stride: Optional[int] = None,
+    diad_stride: Optional[int] = None,
     slip_threshold_um: float = 1.5,
     octant_cert_threshold_um: float = 1.0,
+    masked_pellet_refinement: bool = False,
+    qc_ortho_png: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """Stream-downsample 53 GB I13-2 & 57 GB DIAD HDF5 stacks, resolve x-chirality, and run Stage 0C slip/octant audit."""
+    res_i13_vox, res_i13_stride = _resolve_h5_voxel_and_stride(
+        i13_h5, i13_voxel_um, i13_stride, raw_default_voxel_um=1.625, raw_default_stride=2
+    )
+    res_diad_vox, res_diad_stride = _resolve_h5_voxel_and_stride(
+        diad_h5, diad_voxel_um, diad_stride, raw_default_voxel_um=0.54, raw_default_stride=6
+    )
+
     diad_sub, diad_full_zyx, diad_ds = read_savu_or_zyx_slab(
-        diad_h5, z0=0, z1=None, z_stride=diad_stride, yx_stride=diad_stride
+        diad_h5, z0=0, z1=None, z_stride=res_diad_stride, yx_stride=res_diad_stride
     )
     i13_sub, i13_full_zyx, i13_ds = read_savu_or_zyx_slab(
-        i13_h5, z0=0, z1=None, z_stride=i13_stride, yx_stride=i13_stride
+        i13_h5, z0=0, z1=None, z_stride=res_i13_stride, yx_stride=res_i13_stride
     )
-    d_vox = diad_voxel_um * diad_stride
-    i_vox = i13_voxel_um * i13_stride
+    d_vox = res_diad_vox * res_diad_stride
+    i_vox = res_i13_vox * res_i13_stride
 
     flip_x, i13_center_zyx, ncc_peak = (
         _locate_best_3d_overlap_and_chirality(diad_sub, i13_sub, test_flip_x=True)
@@ -500,6 +777,8 @@ def run_cross_beamline_cli_audit(
         octant_cert_threshold_um=octant_cert_threshold_um,
         min_octant_voxels=max(16, int(pel_mask.sum()) // 64),
         qc_png_path=qc_png,
+        masked_pellet_refinement=masked_pellet_refinement,
+        qc_ortho_png_path=qc_ortho_png,
     )
 
     out_yaml.parent.mkdir(parents=True, exist_ok=True)
@@ -508,22 +787,25 @@ def run_cross_beamline_cli_audit(
     # Append HDF5 provenance & chirality metadata to exported YAML
     with open(out_yaml, "r", encoding="utf-8") as fh:
         saved = yaml.safe_load(fh)
-    saved["provenance"] = {
+    prov: Dict[str, Any] = {
         "i13_h5": str(i13_h5),
         "i13_dataset": i13_ds,
         "i13_full_shape_zyx": list(i13_full_zyx),
-        "i13_stride": int(i13_stride),
+        "i13_stride": int(res_i13_stride),
         "effective_i13_voxel_um": round(float(i_vox), 6),
         "diad_h5": str(diad_h5),
         "diad_dataset": diad_ds,
         "diad_full_shape_zyx": list(diad_full_zyx),
-        "diad_stride": int(diad_stride),
+        "diad_stride": int(res_diad_stride),
         "effective_diad_voxel_um": round(float(d_vox), 6),
         "diad_astra_flip_x_detected": bool(flip_x),
         "coarse_3d_fft_ncc_peak": round(float(ncc_peak), 4),
         "i13_overlap_center_sub_zyx": list(i13_center_zyx),
         "i13_crop_bounds_sub_zyx": [int(cz - hz), int(cz + hz), int(cy - hy), int(cy + hy), int(cx - hx), int(cx + hx)],
     }
+    if masked_pellet_refinement:
+        prov["masked_pellet_refinement"] = True
+    saved["provenance"] = prov
     with open(out_yaml, "w", encoding="utf-8") as fh:
         yaml.safe_dump(saved, fh, sort_keys=False)
     return saved
@@ -533,21 +815,83 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         description="Stage 0C: Cross-beamline (I13-2 <-> DIAD) fiducial-vs-pellet slip & 2x2x2 octant audit."
     )
-    parser.add_argument("--i13-h5", type=Path, required=True, help="Path to 169067 (1.625 um) Savu/HDF5 volume.")
-    parser.add_argument("--diad-h5", type=Path, required=True, help="Path to k11-43334 (0.54 um) DIAD Savu/HDF5 volume.")
-    parser.add_argument("--i13-voxel-um", type=float, default=1.625)
-    parser.add_argument("--diad-voxel-um", type=float, default=0.54)
-    parser.add_argument("--i13-stride", type=int, default=2, help="Stream stride on I13-2 volume (default: 2 -> 3.25 um).")
-    parser.add_argument("--diad-stride", type=int, default=6, help="Stream stride on DIAD volume (default: 6 -> 3.24 um).")
+    parser.add_argument(
+        "--i13-h5",
+        type=Path,
+        default=None,
+        help="Path to 169067 Savu/HDF5 volume (or streamed cache; optional when --stream-zenodo is passed).",
+    )
+    parser.add_argument(
+        "--diad-h5",
+        type=Path,
+        default=None,
+        help="Path to k11-43334 DIAD Savu/HDF5 volume (or streamed cache; optional when --stream-zenodo is passed).",
+    )
+    parser.add_argument(
+        "--stream-zenodo",
+        action="store_true",
+        help="Stream strided 32-bit 169067 and k11-43334 sub-volumes over HTTP 206 from Zenodo if not cached.",
+    )
+    parser.add_argument(
+        "--cache-dir",
+        type=Path,
+        default=Path("data/cache/zenodo_streamed"),
+        help="Cache directory used by --stream-zenodo (default: data/cache/zenodo_streamed).",
+    )
+    parser.add_argument(
+        "--i13-voxel-um",
+        type=float,
+        default=None,
+        help="Input I13-2 voxel pitch in um (auto-detected from HDF5 attrs if cached, else 1.625).",
+    )
+    parser.add_argument(
+        "--diad-voxel-um",
+        type=float,
+        default=None,
+        help="Input DIAD voxel pitch in um (auto-detected from HDF5 attrs if cached, else 0.54).",
+    )
+    parser.add_argument(
+        "--i13-stride",
+        type=int,
+        default=None,
+        help="Additional stream stride on I13-2 volume (auto: 1 if pre-strided cache, else 2 -> 3.25 um).",
+    )
+    parser.add_argument(
+        "--diad-stride",
+        type=int,
+        default=None,
+        help="Additional stream stride on DIAD volume (auto: 1 if pre-strided cache, else 6 -> 3.24 um).",
+    )
     parser.add_argument("--slip-threshold-um", type=float, default=1.5)
     parser.add_argument("--octant-threshold-um", type=float, default=1.0)
+    parser.add_argument(
+        "--masked-pellet-refinement",
+        action="store_true",
+        help="Run warm-started moving-fiducial-masked 7-DOF pellet refinement (excludes capillary wall & ruby/NIST spheres in moving volume).",
+    )
     parser.add_argument("--out-yaml", type=Path, default=Path("outputs/stage0c_cross_beamline_regions.yaml"))
     parser.add_argument("--qc-png", type=Path, default=Path("outputs/stage0c_cross_beamline_qc.png"))
+    parser.add_argument(
+        "--qc-ortho-png",
+        type=Path,
+        default=None,
+        help="Optional 2x3 orthogonal (mid-XY + mid-XZ) checkerboard QC figure path.",
+    )
     args = parser.parse_args(argv)
 
+    i13_h5 = args.i13_h5
+    diad_h5 = args.diad_h5
+    if args.stream_zenodo:
+        i13_h5, diad_h5 = _ensure_zenodo_stage0c_caches(
+            cache_dir=args.cache_dir, i13_h5=i13_h5, diad_h5=diad_h5
+        )
+    elif i13_h5 is None or diad_h5 is None:
+        parser.error("Provide both --i13-h5 and --diad-h5, or pass --stream-zenodo.")
+
+    assert i13_h5 is not None and diad_h5 is not None
     summary = run_cross_beamline_cli_audit(
-        i13_h5=args.i13_h5,
-        diad_h5=args.diad_h5,
+        i13_h5=i13_h5,
+        diad_h5=diad_h5,
         out_yaml=args.out_yaml,
         qc_png=args.qc_png,
         i13_voxel_um=args.i13_voxel_um,
@@ -556,6 +900,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         diad_stride=args.diad_stride,
         slip_threshold_um=args.slip_threshold_um,
         octant_cert_threshold_um=args.octant_threshold_um,
+        masked_pellet_refinement=args.masked_pellet_refinement,
+        qc_ortho_png=args.qc_ortho_png,
     )
     print(json.dumps(summary, indent=2))
     return 0
