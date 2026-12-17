@@ -28,7 +28,7 @@ import numpy as np
 import yaml
 
 from multimodal_benchmark.evaluator import evaluate_bundles
-from registration.cross_beamline_audit import match_histograms_masked
+from registration.cross_beamline_audit import load_stage0c_regions_yaml, match_histograms_masked
 from registration.diad_correlative import read_savu_or_zyx_slab
 from registration.i13_ladder import (
     SimilarityTransform3D,
@@ -71,7 +71,7 @@ def build_t3_reference_bundle_from_stage0c(
     seed: int = 42,
 ) -> Dict[str, Any]:
     """Construct a Task T3 reference bundle from Stage 0C `stage0c_cross_beamline_regions.yaml`."""
-    doc = yaml.safe_load(Path(stage0c_yaml).read_text(encoding="utf-8"))
+    doc = load_stage0c_regions_yaml(stage0c_yaml)
     fid_tx = _dict_to_similarity_transform(doc["fiducial_transform"])
     pel_tx = _dict_to_similarity_transform(doc.get("global_pellet_transform", doc["fiducial_transform"]))
 
@@ -446,7 +446,7 @@ def run_t3_registration_baselines(
 
     # Resample moving I13-2 using Stage 0C global_pellet_transform so the registration transport reference
     # shares the exact I13-2 optical PSF/modality (isolating registration error from 1.62 vs 0.54 um blur).
-    s0c_doc = yaml.safe_load(Path(stage0c_yaml).read_text(encoding="utf-8"))
+    s0c_doc = load_stage0c_regions_yaml(stage0c_yaml)
     pel_ref_tx = _dict_to_similarity_transform(s0c_doc.get("global_pellet_transform", s0c_doc["fiducial_transform"]))
     ref_i13_pellet_aligned = resample_moving_to_fixed_zyx(
         moving_zyx=mov_matched,
@@ -709,8 +709,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         )
 
     s = max(1, int(args.stride))
-    with open(args.stage0c_yaml, "r", encoding="utf-8") as fh:
-        s0c_meta = yaml.safe_load(fh) or {}
+    s0c_meta = load_stage0c_regions_yaml(args.stage0c_yaml)
     prov = s0c_meta.get("provenance") or {}
 
     if "i13_crop_bounds_sub_zyx" in prov and "effective_diad_voxel_um" in prov:

@@ -46,6 +46,7 @@ class OctantDriftEntry:
     local_vs_global_disp_um: float
     local_scale: float
     certified: bool
+    local_vs_global_disp_vox: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -60,21 +61,36 @@ class Stage0CAuditReport:
     octant_results: List[OctantDriftEntry]
     certified_octant_count: int
     phase_cnr_zn_vs_na: Optional[float]
+    working_voxel_um: float = 1.0
+    octant_rigidity_threshold_vox: float = 1.0
+    xct_sr_registration_gate_um: float = 1.0
+    certified_octant_count_1p5_vox: int = 0
+    cross_beamline_xct_sr_enabled: bool = False
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
 
     def save_certified_regions_yaml(self, path: Path | str) -> None:
+        rigidity_um = round(float(self.octant_rigidity_threshold_vox) * float(self.working_voxel_um), 4)
+        sr_ok = bool(
+            self.cross_beamline_xct_sr_enabled
+            and len(self.octant_results) > 0
+            and self.max_octant_drift_um <= float(self.xct_sr_registration_gate_um)
+        )
         payload = {
             "stage0c_status": self.status,
             "pellet_vs_fiducial_slip_um": round(self.pellet_vs_fiducial_slip_um, 4),
             "pellet_moved_inside_capillary": self.pellet_moved_inside_capillary,
             "max_octant_drift_um": round(self.max_octant_drift_um, 4),
+            "mean_octant_drift_um": round(self.mean_octant_drift_um, 4),
+            "working_voxel_um": round(float(self.working_voxel_um), 4),
+            "octant_rigidity_threshold_vox": round(float(self.octant_rigidity_threshold_vox), 4),
+            "octant_rigidity_threshold_um": rigidity_um,
+            "certified_octant_count_1p0_vox": int(self.certified_octant_count),
+            "certified_octant_count_1p5_vox": int(self.certified_octant_count_1p5_vox),
+            "xct_sr_registration_gate_um": round(float(self.xct_sr_registration_gate_um), 4),
+            "cross_beamline_xct_sr_enabled": sr_ok,
             "phase_cnr_zn_vs_na": round(self.phase_cnr_zn_vs_na, 4) if self.phase_cnr_zn_vs_na is not None else None,
-            "t2_cross_beamline_sr_enabled": self.status in (
-                "GLOBAL_SIMILARITY_CERTIFIED",
-                "PIECEWISE_OCTANT_CERTIFIED",
-            ),
             "t4b_direct_xct_phase_seg_feasible": (
                 bool(self.phase_cnr_zn_vs_na >= 1.5) if self.phase_cnr_zn_vs_na is not None else None
             ),
@@ -85,6 +101,17 @@ class Stage0CAuditReport:
         }
         with open(path, "w", encoding="utf-8") as fh:
             yaml.safe_dump(payload, fh, sort_keys=False)
+
+
+def load_stage0c_regions_yaml(path: Path | str) -> Dict[str, Any]:
+    """Load a Stage 0C certified-regions YAML, mapping deprecated `t2_cross_beamline_sr_enabled` onto `cross_beamline_xct_sr_enabled`."""
+    raw = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+    if not isinstance(raw, dict):
+        raise ValueError(f"Expected mapping in Stage 0C YAML '{path}', got {type(raw).__name__}.")
+    doc: Dict[str, Any] = dict(raw)
+    if "cross_beamline_xct_sr_enabled" not in doc and "t2_cross_beamline_sr_enabled" in doc:
+        doc["cross_beamline_xct_sr_enabled"] = bool(doc["t2_cross_beamline_sr_enabled"])
+    return doc
 
 
 def match_histograms_masked(
@@ -327,7 +354,8 @@ def run_stage0c_pellet_vs_fiducial_audit(
     diad_fiducial_mask_zyx: np.ndarray,
     diad_pellet_mask_zyx: np.ndarray,
     slip_threshold_um: float = 1.5,
-    octant_cert_threshold_um: float = 1.0,
+    octant_rigidity_threshold_vox: float = 1.0,
+    xct_sr_registration_gate_um: float = 1.0,
     min_octant_voxels: int = 64,
     zn_mask_zyx: Optional[np.ndarray] = None,
     na_mask_zyx: Optional[np.ndarray] = None,
@@ -342,6 +370,8 @@ def run_stage0c_pellet_vs_fiducial_audit(
     3. Fit independent 7-DOF similarity transform on masked Zn-13X pellet (with optional moving-fiducial exclusion).
     4. Compare pellet vs fiducial transforms at pellet coordinates to detect intra-capillary slip.
     5. Partition pellet into 2x2x2 octants and fit local rigid refinements to detect non-rigid swelling/settling.
+       Octant certification and status use `octant_rigidity_threshold_vox` (working voxels of the fixed audit grid),
+       while `cross_beamline_xct_sr_enabled` independently enforces `xct_sr_registration_gate_um` (in um).
     """
     i13_matched = match_histograms_masked(i13_zyx, diad_zyx)
 
@@ -432,6 +462,8 @@ def run_stage0c_pellet_vs_fiducial_audit(
     z_splits = [0, nz // 2, nz]
     y_splits = [0, ny // 2, ny]
     x_splits = [0, nx // 2, nx]
+    working_voxel_um = float(np.mean([sz, sy, sx]))
+    rigidity_threshold_um = float(octant_rigidity_threshold_vox) * working_voxel_um
 
     octants: List[OctantDriftEntry] = []
     for iz in range(2):
@@ -477,6 +509,7 @@ def run_stage0c_pellet_vs_fiducial_audit(
                 )
                 mapped_opts = local_res.transform.transform_points_xyz_um(opts_xyz)
                 drift_um = float(np.mean(np.linalg.norm(mapped_opts - opts_xyz, axis=1)))
+                drift_vox = float(drift_um / working_voxel_um) if working_voxel_um > 0.0 else 0.0
                 octants.append(
                     OctantDriftEntry(
                         octant_zyx_index=(iz, iy, ix),
@@ -484,7 +517,8 @@ def run_stage0c_pellet_vs_fiducial_audit(
                         solid_voxels=n_vox,
                         local_vs_global_disp_um=drift_um,
                         local_scale=local_res.transform.scale,
-                        certified=bool(drift_um <= octant_cert_threshold_um),
+                        certified=bool(drift_um <= rigidity_threshold_um),
+                        local_vs_global_disp_vox=round(drift_vox, 4),
                     )
                 )
 
@@ -492,13 +526,18 @@ def run_stage0c_pellet_vs_fiducial_audit(
     max_drift = float(np.max(drifts))
     mean_drift = float(np.mean(drifts))
     n_cert = sum(1 for o in octants if o.certified)
+    n_cert_1p5 = sum(1 for o in octants if o.local_vs_global_disp_um <= 1.5 * working_voxel_um)
 
-    if max_drift <= octant_cert_threshold_um and len(octants) > 0:
+    if max_drift <= rigidity_threshold_um and len(octants) > 0:
         status = "GLOBAL_SIMILARITY_CERTIFIED"
     elif n_cert > 0:
         status = "PIECEWISE_OCTANT_CERTIFIED"
     else:
         status = "T2_DEGRADED_OR_RESTRICTED"
+
+    # Cross-beamline XCT super-resolution is strictly gated on physical full-resolution drift (default <= 1.0 um);
+    # coarse-grid rigidity status (GLOBAL_SIMILARITY_CERTIFIED / PIECEWISE_OCTANT_CERTIFIED) must never flip SR on.
+    sr_enabled = bool(len(octants) > 0 and max_drift <= float(xct_sr_registration_gate_um))
 
     cnr_val: Optional[float] = None
     if zn_mask_zyx is not None and na_mask_zyx is not None:
@@ -515,6 +554,11 @@ def run_stage0c_pellet_vs_fiducial_audit(
         octant_results=octants,
         certified_octant_count=n_cert,
         phase_cnr_zn_vs_na=cnr_val,
+        working_voxel_um=working_voxel_um,
+        octant_rigidity_threshold_vox=float(octant_rigidity_threshold_vox),
+        xct_sr_registration_gate_um=float(xct_sr_registration_gate_um),
+        certified_octant_count_1p5_vox=n_cert_1p5,
+        cross_beamline_xct_sr_enabled=sr_enabled,
     )
 
 
@@ -727,7 +771,8 @@ def run_cross_beamline_cli_audit(
     i13_stride: Optional[int] = None,
     diad_stride: Optional[int] = None,
     slip_threshold_um: float = 1.5,
-    octant_cert_threshold_um: float = 1.0,
+    octant_rigidity_threshold_vox: float = 1.0,
+    xct_sr_registration_gate_um: float = 1.0,
     masked_pellet_refinement: bool = False,
     qc_ortho_png: Optional[Path] = None,
 ) -> Dict[str, Any]:
@@ -774,7 +819,8 @@ def run_cross_beamline_cli_audit(
         diad_fiducial_mask_zyx=fid_mask,
         diad_pellet_mask_zyx=pel_mask,
         slip_threshold_um=slip_threshold_um,
-        octant_cert_threshold_um=octant_cert_threshold_um,
+        octant_rigidity_threshold_vox=octant_rigidity_threshold_vox,
+        xct_sr_registration_gate_um=xct_sr_registration_gate_um,
         min_octant_voxels=max(16, int(pel_mask.sum()) // 64),
         qc_png_path=qc_png,
         masked_pellet_refinement=masked_pellet_refinement,
@@ -863,7 +909,19 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         help="Additional stream stride on DIAD volume (auto: 1 if pre-strided cache, else 6 -> 3.24 um).",
     )
     parser.add_argument("--slip-threshold-um", type=float, default=1.5)
-    parser.add_argument("--octant-threshold-um", type=float, default=1.0)
+    parser.add_argument(
+        "--octant-rigidity-threshold-vox",
+        type=float,
+        default=1.0,
+        help="Octant rigidity certification threshold in working voxels of the audit grid (default: 1.0).",
+    )
+    parser.add_argument(
+        "--xct-sr-gate-um",
+        type=float,
+        default=1.0,
+        dest="xct_sr_registration_gate_um",
+        help="Full-resolution cross-beamline XCT super-resolution registration gate in um (default: 1.0).",
+    )
     parser.add_argument(
         "--masked-pellet-refinement",
         action="store_true",
@@ -899,7 +957,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         i13_stride=args.i13_stride,
         diad_stride=args.diad_stride,
         slip_threshold_um=args.slip_threshold_um,
-        octant_cert_threshold_um=args.octant_threshold_um,
+        octant_rigidity_threshold_vox=args.octant_rigidity_threshold_vox,
+        xct_sr_registration_gate_um=args.xct_sr_registration_gate_um,
         masked_pellet_refinement=args.masked_pellet_refinement,
         qc_ortho_png=args.qc_ortho_png,
     )

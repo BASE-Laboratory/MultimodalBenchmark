@@ -1,0 +1,312 @@
+# Stage 0C Cross-Beamline Registration Reference — Version 2 (Moving-Fiducial-Masked Pellet + 6-DOF Wall+Ruby Rigid Fiducial Frame)
+# Supersedes configs/stage0c_cross_beamline_regions.yaml (v1, kept untouched for reproducibility).
+#
+# Why v2 supersedes v1:
+#   1. Moving-fiducial masking on pellet fit: v1 masked the pellet only in the fixed DIAD volume while leaving exterior
+#      fiducials (capillary wall, 500 um ruby sphere, and bottom NIST borosilicate beads) unmasked in the moving I13-2
+#      volume, arresting pellet tilt early and leaving 20.96 +/- 9.85 um (max 41.11 um) 2x2x2 octant drift. Masking
+#      exterior fiducials in both fixed and moving volumes drops octant drift 5.9x to 3.57 +/- 0.94 um (max 5.07 um,
+#      rigid to about one 3.24 um working voxel) with isotropic scale 0.99406 (within 0.36% of ruby-calibrated voxel ratio).
+#   2. Deterministic 6-DOF rigid (b) wall + ruby fiducial frame: v1 fitted an unconstrained 7-DOF similarity transform
+#      (scale = 1.0168, varying 1.017-1.112 across multi-threaded ITK runs) seeded from an unmasked coarse search. v2
+#      fits a deterministic single-threaded 6-DOF Euler3DTransform (scale = 1.0, seed = 42, bit-exact max |d_param| = 0.0)
+#      strictly on the borosilicate capillary wall + off-axis 500 um ruby sphere (ruby centre TRE = 4.53 um, capillary
+#      axis residual = 0.12 deg), constraining all 6 rigid DOFs including the 2 cylinder-invariant DOFs (azimuthal rotation
+#      about and axial translation along the bore axis).
+#   3. Retraction of loose-bead rearrangement hypothesis: under deterministic 6-DOF rigid fitting (scale = 1.0) initialised
+#      from unclipped 3D sphere centres, (b) wall + ruby and (c) wall + ruby + NIST beads agree to 0.19 um in pellet slip
+#      on the 20 um-guarded Stage 0C interior mask (170.41 vs 170.22 um; 0.29 um across the full un-eroded shard envelope,
+#      191.55 vs 191.26 um) and 0.04 deg in 3D rotation (30.13 vs 30.09 deg; both 21.45 deg out-of-plane bore tilt).
+#      Earlier apparent bead shifts were an artefact of unconstrained 7-DOF scale trading against axial FOV truncation of
+#      sphere caps, not physical bead rearrangement.
+#   4. Decoupled working-voxel octant rigidity vs full-res XCT SR gate: octant_rigidity_threshold_vox = 1.0 (3.24 um
+#      working voxel -> 3/8 octants certified -> PIECEWISE_OCTANT_CERTIFIED; 7/8 within 1.5 vox = 4.86 um), while
+#      cross_beamline_xct_sr_enabled independently checks xct_sr_registration_gate_um = 1.0 um and stays false.
+
+config_version: 2.0.0
+supersedes_config: configs/stage0c_cross_beamline_regions.yaml
+supersedes_v1_rationale:
+  moving_fiducial_masking_fix: v1 omitted SetMetricMovingMask during pellet fitting
+    so exterior spheres/walls in I13-2 halted tilt early (octant drift 20.96 +/- 9.85
+    um, max 41.11 um); v2 masks exterior fiducials in both volumes, reducing 2x2x2
+    octant drift to 3.57 +/- 0.94 um (max 5.07 um, rigid to about one 3.24 um working
+    voxel) and converging scale to 0.99406.
+  fiducial_6dof_rigid_wall_plus_ruby: v1 used unconstrained 7-DOF similarity (scale
+    1.0168) with multi-threaded ITK and unmasked coarse search; v2 uses deterministic
+    single-threaded 6-DOF rigid (scale 1.0, seed 42) on (b) capillary wall + 500 um
+    ruby sphere (pellet excluded in both volumes, ruby centre TRE 4.53 um, capillary
+    axis residual 0.12 deg).
+  retraction_of_loose_bead_rearrangement: 'Explicit retraction: 6-DOF rigid (b) wall
+    + ruby and (c) wall + ruby + NIST beads agree to 0.19 um on the 20 um-guarded
+    interior mask (170.41 vs 170.22 um; 0.29 um full-envelope, 191.55 vs 191.26 um)
+    and 0.04 deg in 3D rotation (<0.01 deg in out-of-plane bore tilt); earlier apparent
+    bead movement was an artefact of the 7-DOF fiducial scale fit against FOV-clipped
+    sphere caps.'
+  local_basin_uncertainty_5_warmstarts:
+    note: Local basin stability across 5 perturbed warm-starts (sigma_rot=5 deg, sigma_trans=20
+      um, sigma_scale=0.02); cold starts from 0 deg tilt require 3D coarse angular
+      search.
+    slip_guarded_interior_mean_std_um:
+    - 171.9294
+    - 3.4112
+    slip_full_envelope_mean_std_um:
+    - 193.2424
+    - 3.8106
+    tilt_3d_mean_std_deg:
+    - 30.3488
+    - 0.4976
+    out_of_plane_bore_tilt_mean_std_deg:
+    - 21.8808
+    - 0.9672
+    scale_mean_std:
+    - 0.99515
+    - 0.0024
+  decoupled_rigidity_vs_xct_sr_gate: 'Octant rigidity certification uses octant_rigidity_threshold_vox
+    = 1.0 (3.24 um on the strided audit grid: 3/8 octants certified at <= 1.0 vox
+    -> PIECEWISE_OCTANT_CERTIFIED; 7/8 within <= 1.5 vox = 4.86 um), whereas cross_beamline_xct_sr_enabled
+    independently enforces xct_sr_registration_gate_um = 1.0 um and remains false
+    (drifts 2.40-5.07 um >> 1.0 um).'
+  capillary_remount_rotation_199p2_vs_208p9_deg: Tracking the off-axis 500 um ruby
+    sphere relative to the bore centre gives a 199.24 deg capillary-frame remount
+    rotation from I13-2 to DIAD (127.33 deg -> 326.57 deg azimuth; 199.28 deg in the
+    6-DOF wall+ruby fit), whereas v1 reported 208.88 deg from an unmasked cylindrical
+    FFT azimuth search pulled by the shard -21.28 deg internal twist.
+stage0c_status: PIECEWISE_OCTANT_CERTIFIED
+working_voxel_um: 3.24
+octant_rigidity_threshold_vox: 1.0
+octant_rigidity_threshold_um: 3.24
+certified_octant_count_1p0_vox: 3
+certified_octant_count_1p5_vox: 7
+xct_sr_registration_gate_um: 1.0
+cross_beamline_xct_sr_enabled: false
+capillary_remount_rotation_i13_to_diad_deg: 199.24
+pellet_vs_fiducial_slip_um: 170.4101
+pellet_vs_fiducial_slip_full_envelope_um: 191.546
+pellet_vs_fiducial_centroid_slip_um: 146.06
+pellet_vs_fiducial_axial_shift_um: -76.728
+pellet_vs_fiducial_lateral_shift_um: 124.283
+pellet_vs_fiducial_tilt_3d_deg: 30.128
+pellet_vs_fiducial_out_of_plane_bore_tilt_deg: 21.451
+pellet_vs_fiducial_azimuthal_twist_deg: -21.281
+pellet_moved_inside_capillary: true
+max_octant_drift_um: 5.0708
+mean_octant_drift_um: 3.571
+std_octant_drift_um: 0.9384
+phase_cnr_zn_vs_na: null
+t4b_direct_xct_phase_seg_feasible: null
+global_pellet_transform:
+  matrix_3x3:
+  - - -0.7211278221609785
+    - -0.5880139241081809
+    - 0.3498046555362085
+  - - 0.6588529119101953
+    - -0.7338389427706807
+    - 0.1246685782994602
+  - - 0.18448987085301788
+    - 0.32228719956376006
+    - 0.922086469060537
+  translation_xyz_um:
+  - 125.69714527225602
+  - -6.261695059667904
+  - -8.803309843117043
+  center_xyz_um:
+  - 539.46
+  - 539.46
+  - 581.58
+  scale: 0.9940568433819783
+  versor_xyzw:
+  - 0.14593472791383374
+  - 0.12207942737648117
+  - 0.9207693652298349
+  - 0.34056342236710135
+fiducial_transform:
+  matrix_3x3:
+  - - -0.9438811572976997
+    - -0.3301579048832492
+    - 0.009171626979906092
+  - - 0.33018836484404984
+    - -0.9439129645526436
+    - 0.0019897414536540815
+  - - 0.008000288742776387
+    - 0.004906443981452986
+    - 0.9999559601239891
+  translation_xyz_um:
+  - 5.037108164997053
+  - 24.017231831050626
+  - 75.55963756318059
+  center_xyz_um:
+  - 539.46
+  - 539.46
+  - 581.58
+  scale: 1.0
+  versor_xyzw:
+  - 0.0043545129163537356
+  - 0.0017487582070460585
+  - 0.9858689164861539
+  - 0.16745285774931248
+certified_octants:
+- octant_zyx_index:
+  - 0
+  - 0
+  - 1
+  bbox_zyx:
+  - 0
+  - 180
+  - 0
+  - 167
+  - 167
+  - 334
+  solid_voxels: 179109
+  local_vs_global_disp_um: 2.399002102182829
+  local_vs_global_disp_vox: 0.7404
+  local_scale: 1.0
+  certified: true
+- octant_zyx_index:
+  - 0
+  - 1
+  - 1
+  bbox_zyx:
+  - 0
+  - 180
+  - 167
+  - 334
+  - 167
+  - 334
+  solid_voxels: 750166
+  local_vs_global_disp_um: 2.4484661883619094
+  local_vs_global_disp_vox: 0.7557
+  local_scale: 1.0
+  certified: true
+- octant_zyx_index:
+  - 1
+  - 0
+  - 1
+  bbox_zyx:
+  - 180
+  - 360
+  - 0
+  - 167
+  - 167
+  - 334
+  solid_voxels: 199387
+  local_vs_global_disp_um: 3.173692847050676
+  local_vs_global_disp_vox: 0.9795
+  local_scale: 1.0
+  certified: true
+rejected_octants:
+- octant_zyx_index:
+  - 0
+  - 0
+  - 0
+  bbox_zyx:
+  - 0
+  - 180
+  - 0
+  - 167
+  - 0
+  - 167
+  solid_voxels: 759607
+  local_vs_global_disp_um: 5.070781942145115
+  local_vs_global_disp_vox: 1.5651
+  local_scale: 1.0
+  certified: false
+- octant_zyx_index:
+  - 0
+  - 1
+  - 0
+  bbox_zyx:
+  - 0
+  - 180
+  - 167
+  - 334
+  - 0
+  - 167
+  solid_voxels: 798991
+  local_vs_global_disp_um: 3.3511827430346686
+  local_vs_global_disp_vox: 1.0343
+  local_scale: 1.0
+  certified: false
+- octant_zyx_index:
+  - 1
+  - 0
+  - 0
+  bbox_zyx:
+  - 180
+  - 360
+  - 0
+  - 167
+  - 0
+  - 167
+  solid_voxels: 193677
+  local_vs_global_disp_um: 4.538528724048259
+  local_vs_global_disp_vox: 1.4008
+  local_scale: 1.0
+  certified: false
+- octant_zyx_index:
+  - 1
+  - 1
+  - 0
+  bbox_zyx:
+  - 180
+  - 360
+  - 167
+  - 334
+  - 0
+  - 167
+  solid_voxels: 412338
+  local_vs_global_disp_um: 3.651142181982995
+  local_vs_global_disp_vox: 1.1269
+  local_scale: 1.0
+  certified: false
+- octant_zyx_index:
+  - 1
+  - 1
+  - 1
+  bbox_zyx:
+  - 180
+  - 360
+  - 167
+  - 334
+  - 167
+  - 334
+  solid_voxels: 1194059
+  local_vs_global_disp_um: 3.934823204348289
+  local_vs_global_disp_vox: 1.2145
+  local_scale: 1.0
+  certified: false
+provenance:
+  i13_h5: data/cache/zenodo_streamed/169067_stride2_capillary_float32.h5
+  i13_dataset: volume
+  i13_full_shape_zyx:
+  - 760
+  - 380
+  - 380
+  i13_stride: 1
+  effective_i13_voxel_um: 3.25
+  diad_h5: data/cache/zenodo_streamed/k11-43334_stride6_float32.h5
+  diad_dataset: volume
+  diad_full_shape_zyx:
+  - 360
+  - 334
+  - 334
+  diad_stride: 1
+  effective_diad_voxel_um: 3.24
+  diad_astra_flip_x_detected: false
+  coarse_3d_fft_ncc_peak: 0.4443
+  i13_overlap_center_sub_zyx:
+  - 376
+  - 212
+  - 208
+  i13_crop_bounds_sub_zyx:
+  - 179
+  - 573
+  - 44
+  - 380
+  - 36
+  - 380
+  config_version: v2
+  deterministic_single_threaded_itk: true
+  metric_sampling_seed: 42
+  determinism_max_abs_param_diff: 0.0
+  fiducial_fit_protocol: 6dof_rigid_euler3d_capillary_wall_plus_500um_ruby_sphere_pellet_excluded_both_volumes
+  pellet_fit_protocol: 7dof_similarity3d_exterior_fiducials_masked_both_volumes

@@ -143,7 +143,8 @@ def test_stage0c_detects_intra_capillary_pellet_slip_and_exports_yaml(tmp_path: 
         diad_fiducial_mask_zyx=fid_mask,
         diad_pellet_mask_zyx=pel_mask,
         slip_threshold_um=1.5,
-        octant_cert_threshold_um=1.5,
+        octant_rigidity_threshold_vox=1.5,
+        xct_sr_registration_gate_um=1.0,
         min_octant_voxels=20,
         zn_mask_zyx=zn_mask,
         na_mask_zyx=na_mask,
@@ -159,6 +160,8 @@ def test_stage0c_detects_intra_capillary_pellet_slip_and_exports_yaml(tmp_path: 
     report.save_certified_regions_yaml(cert_yaml)
     loaded = yaml.safe_load(cert_yaml.read_text())
     assert loaded["pellet_moved_inside_capillary"] is True
+    assert "cross_beamline_xct_sr_enabled" in loaded
+    assert "t2_cross_beamline_sr_enabled" not in loaded
     assert compute_phase_cnr(diad, zn_mask, na_mask) >= 0.0
 
 
@@ -327,5 +330,88 @@ def test_cross_beamline_turnkey_direct_cli_and_masked_refinement(tmp_path: Path)
     assert abs(saved["provenance"]["effective_i13_voxel_um"] - 3.25) < 1e-5
     assert abs(saved["provenance"]["effective_diad_voxel_um"] - 3.24) < 1e-5
     assert saved["provenance"]["masked_pellet_refinement"] is True
+    assert "cross_beamline_xct_sr_enabled" in saved
+    assert "t2_cross_beamline_sr_enabled" not in saved
+
+
+def test_stage0c_piecewise_rigidity_does_not_enable_xct_sr_above_gate_and_legacy_alias(tmp_path: Path) -> None:
+    """Verify PIECEWISE_OCTANT_CERTIFIED on a coarse audit grid never flips cross_beamline_xct_sr_enabled on above the um SR gate."""
+    from scipy.ndimage import shift as nd_shift
+
+    from registration.cross_beamline_audit import load_stage0c_regions_yaml
+
+    shape = (36, 48, 48)
+    # Strided Stage 0C working grid (3.24 um voxel pitch, >> 1.0 um full-resolution SR gate)
+    spacing = (3.24, 3.24, 3.24)
+    zz, yy, xx = np.indices(shape, dtype=np.float32)
+
+    fid_diad = (
+        2.5 * np.exp(-0.5 * ((zz - 7) ** 2 + (yy - 8) ** 2 + (xx - 8) ** 2) / 5.0)
+        + 2.5 * np.exp(-0.5 * ((zz - 7) ** 2 + (yy - 40) ** 2 + (xx - 10) ** 2) / 5.0)
+        + 2.5 * np.exp(-0.5 * ((zz - 29) ** 2 + (yy - 8) ** 2 + (xx - 40) ** 2) / 5.0)
+    )
+    # Textured interior pellet spanning all 8 octants around (18, 24, 24)
+    envelope = np.exp(-0.5 * ((zz - 18) ** 2 / 42.0 + (yy - 24) ** 2 / 55.0 + (xx - 24) ** 2 / 55.0))
+    texture = 0.65 * np.sin(zz * 0.85) * np.cos(yy * 0.8) + 0.55 * np.cos(xx * 0.9) * np.sin((yy + zz) * 0.55)
+    pel_diad = (envelope * (1.8 + texture)).clip(0.0, None).astype(np.float32)
+
+    # Introduce non-uniform local deformation across x so some octants stay <= 1.0 working voxel (3.24 um)
+    # while at least one octant exceeds 3.24 um, and max drift >> 1.0 um SR gate:
+    pel_left = nd_shift(pel_diad, shift=(0.0, 0.0, -0.55), order=3, mode="nearest")   # ~1.78 um
+    pel_right = nd_shift(pel_diad, shift=(0.0, 0.0, 1.95), order=3, mode="nearest")   # ~6.32 um
+    blend = np.clip((xx - 20.0) / 8.0, 0.0, 1.0).astype(np.float32)
+    pel_i13 = ((1.0 - blend) * pel_left + blend * pel_right).astype(np.float32)
+
+    diad = (fid_diad + pel_diad).astype(np.float32)
+    i13 = (fid_diad + pel_i13).astype(np.float32)
+    fid_mask = (fid_diad > 0.25).astype(np.uint8)
+    pel_mask = (envelope > 0.30).astype(np.uint8)
+
+    report = run_stage0c_pellet_vs_fiducial_audit(
+        diad_zyx=diad,
+        i13_zyx=i13,
+        diad_spacing_zyx_um=spacing,
+        i13_spacing_zyx_um=spacing,
+        diad_fiducial_mask_zyx=fid_mask,
+        diad_pellet_mask_zyx=pel_mask,
+        slip_threshold_um=1.5,
+        octant_rigidity_threshold_vox=1.0,
+        xct_sr_registration_gate_um=1.0,
+        min_octant_voxels=20,
+    )
+
+    assert report.status == "PIECEWISE_OCTANT_CERTIFIED"
+    assert 1 <= report.certified_octant_count < len(report.octant_results)
+    assert report.max_octant_drift_um > 3.24
+    assert report.cross_beamline_xct_sr_enabled is False
+
+    out_yaml = tmp_path / "piecewise_no_sr.yaml"
+    report.save_certified_regions_yaml(out_yaml)
+    raw_saved = yaml.safe_load(out_yaml.read_text(encoding="utf-8"))
+    assert raw_saved["stage0c_status"] == "PIECEWISE_OCTANT_CERTIFIED"
+    assert raw_saved["cross_beamline_xct_sr_enabled"] is False
+    assert "t2_cross_beamline_sr_enabled" not in raw_saved
+    assert raw_saved["octant_rigidity_threshold_vox"] == 1.0
+    assert abs(raw_saved["octant_rigidity_threshold_um"] - 3.24) < 1e-4
+    assert raw_saved["xct_sr_registration_gate_um"] == 1.0
+
+    # Deprecated v1 key alias check in load_stage0c_regions_yaml
+    legacy_yaml = tmp_path / "legacy_v1.yaml"
+    legacy_yaml.write_text(
+        yaml.safe_dump({"stage0c_status": "T2_DEGRADED_OR_RESTRICTED", "t2_cross_beamline_sr_enabled": False}),
+        encoding="utf-8",
+    )
+    loaded_legacy = load_stage0c_regions_yaml(legacy_yaml)
+    assert loaded_legacy["cross_beamline_xct_sr_enabled"] is False
+
+    repo_root = Path(__file__).resolve().parents[1]
+    v1_doc = load_stage0c_regions_yaml(repo_root / "configs" / "stage0c_cross_beamline_regions.yaml")
+    v2_doc = load_stage0c_regions_yaml(repo_root / "configs" / "stage0c_cross_beamline_regions_v2.yaml")
+    assert v1_doc["cross_beamline_xct_sr_enabled"] is False
+    assert v2_doc["stage0c_status"] == "PIECEWISE_OCTANT_CERTIFIED"
+    assert v2_doc["certified_octant_count_1p0_vox"] == 3
+    assert v2_doc["certified_octant_count_1p5_vox"] == 7
+    assert v2_doc["cross_beamline_xct_sr_enabled"] is False
+
 
 
